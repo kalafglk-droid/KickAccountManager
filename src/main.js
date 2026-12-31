@@ -1,0 +1,625 @@
+'use strict';
+
+const {
+  app, BrowserWindow, WebContentsView, ipcMain, Tray, Menu, nativeImage,
+  Notification, powerSaveBlocker
+} = require('electron');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const { autoUpdater } = require('electron-updater');
+
+const APP_VERSION = app.getVersion();
+const HOME_URL = 'https://kick.com/';
+
+// Move Electron app/session/cache/temp data off the system drive before Chromium starts.
+// This matters because Electron's sessionData defaults to userData (normally under C:\\Users\\...\\AppData).
+function configureStoragePaths() {
+  if (process.platform !== 'win32') return { root: app.getPath('userData'), migrated: false };
+
+  const legacyUserData = app.getPath('userData');
+  const preferredRoot = process.env.KICK_MANAGER_DATA_ROOT || 'D:\\KickAccountManagerData';
+  const root = path.resolve(preferredRoot);
+  const driveRoot = path.parse(root).root;
+  if (!fs.existsSync(driveRoot)) {
+    throw new Error(`قرص التخزين ${driveRoot} غير متاح. تأكد من وجوده أو عيّن KICK_MANAGER_DATA_ROOT.`);
+  }
+
+  const userDataDir = path.join(root, 'UserData');
+  const sessionDataDir = path.join(root, 'SessionData');
+  const tempDir = path.join(root, 'Temp');
+  const logsDir = path.join(root, 'Logs');
+  for (const directory of [root, userDataDir, sessionDataDir, tempDir, logsDir]) {
+    fs.mkdirSync(directory, { recursive: true });
+  }
+
+  // Copy settings and old Electron partitions once; never delete the old C: copy.
+  const oldSettings = path.join(legacyUserData, 'settings.json');
+  const newSettings = path.join(userDataDir, 'settings.json');
+  if (fs.existsSync(oldSettings) && !fs.existsSync(newSettings)) {
+    try { fs.copyFileSync(oldSettings, newSettings); }
+    catch (error) { console.warn('Could not migrate old settings:', error.message); }
+  }
+
+  const oldPartitions = path.join(legacyUserData, 'Partitions');
+  const newPartitions = path.join(sessionDataDir, 'Partitions');
+  if (fs.existsSync(oldPartitions) && !fs.existsSync(newPartitions)) {
+    try { fs.cpSync(oldPartitions, newPartitions, { recursive: true, errorOnExist: false }); }
+    catch (error) { console.warn('Could not migrate old embedded sessions:', error.message); }
+  }
+
+  // These overrides must happen before app.whenReady() so Chromium uses D: from startup.
+  app.setPath('userData', userDataDir);
+  app.setPath('sessionData', sessionDataDir);
+  app.setPath('temp', tempDir);
+  try { app.setAppLogsPath(logsDir); }
+  catch (error) { console.warn('Could not set app log path:', error.message); }
+
+  console.log(`Kick Account Manager storage root: ${root}`);
+  return { root, migrated: fs.existsSync(newSettings) };
+}
+
+configureStoragePaths();
+
+// Keep streams running while hidden, minimised or in the tray.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
+let win = null;
+let tray = null;
+let quitting = false;
+let settings = null;
+let saveTimer = null;
+let schedulerBusy = false;
+let update = { state: 'idle' };
+
+const views = new Map();    // key -> { view, accountId, tabId }
+const statuses = new Map(); // key -> status string
+const health = new Map();   // key -> { time, stalls, reloads: [] }
+
+/* ---------- settings ---------- */
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+const viewKey = (a, t) => `${encodeURIComponent(a)}::${encodeURIComponent(t)}`;
+const newId = prefix => `${prefix}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+// Unchanged from 0.5.x so that existing logins survive the upgrade.
+const partitionFor = id => `persist:kick-account-${crypto.createHash('sha256').update(String(id)).digest('hex').slice(0, 20)}`;
+
+function channelOf(url) {
+  try {
+    const u = new URL(url);
+    if (!/^(www\.)?kick\.com$/i.test(u.hostname)) return '';
+    const first = (u.pathname.split('/').filter(Boolean)[0] || '').toLowerCase();
+    const reserved = ['browse', 'following', 'categories', 'category', 'search', 'settings', 'dashboard', 'login', 'signup'];
+    return reserved.includes(first) ? '' : first;
+  } catch { return ''; }
+}
+// User input: a channel name or a kick.com link.
+function kickUrl(input) {
+  const raw = String(input || '').trim().replace(/^@/, '');
+  if (!raw) return HOME_URL;
+  if (/^[A-Za-z0-9_-]{2,40}$/.test(raw)) return HOME_URL + raw.toLowerCase();
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { u = null; }
+  if (!u || !/^(www\.)?kick\.com$/i.test(u.hostname)) throw new Error('bad-url');
+  u.protocol = 'https:';
+  return u.toString();
+}
+
+function normalizeSchedule(s = {}) {
+  const n = Number(s.intervalMinutes);
+  return {
+    enabled: Boolean(s.enabled),
+    message: String(s.message || '!claim').trim().slice(0, 400),
+    intervalMinutes: Number.isFinite(n) && n > 0 ? Math.max(5, Math.min(1440, Math.round(n))) : 60,
+    channel: String(s.channel || ''),
+    nextRunAt: Number(s.nextRunAt) || null,
+    lastRunAt: Number(s.lastRunAt) || null,
+    lastResult: String(s.lastResult || '')
+  };
+}
+function normalizeSettings(input = {}) {
+  const accounts = (Array.isArray(input.accounts) ? input.accounts : []).map((a, i) => ({
+    id: String(a.id || a.profileDirectory || `account-${i + 1}`),
+    label: String(a.label || `الحساب ${i + 1}`),
+    profileDirectory: String(a.profileDirectory || ''),
+    enabled: a.enabled !== false,
+    muted: Boolean(a.muted),
+    tabs: (Array.isArray(a.tabs) && a.tabs.length ? a.tabs : [{ id: 'kick-home', label: 'Kick', url: HOME_URL }]).map((t, j) => {
+      const url = String(t.url || HOME_URL);
+      const schedule = normalizeSchedule(t.schedule);
+      if (!schedule.channel) schedule.channel = channelOf(url);
+      return { id: String(t.id || `tab-${j + 1}`), label: String(t.label || channelOf(url) || 'Kick'), url, schedule };
+    })
+  }));
+  return {
+    version: APP_VERSION,
+    accounts,
+    language: input.language === 'en' ? 'en' : 'ar',
+    theme: input.theme === 'light' ? 'light' : 'dark',
+    minimizeToTray: input.minimizeToTray !== false,
+    startWithWindows: Boolean(input.startWithWindows),
+    schedulesEnabled: input.schedulesEnabled !== false,
+    autoRepair: input.autoRepair !== false,
+    templates: (Array.isArray(input.templates) ? input.templates : ['!claim']).slice(0, 30),
+    logs: (Array.isArray(input.logs) ? input.logs : []).slice(-300),
+    lastSchedulerAttemptAt: Number(input.lastSchedulerAttemptAt) || 0
+  };
+}
+function readSettings() {
+  for (const file of [settingsFile(), `${settingsFile()}.bak`]) {
+    try {
+      const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (file === settingsFile()) {
+        const backup = `${file}.before-0.6`;
+        if (data.version !== APP_VERSION && !fs.existsSync(backup)) fs.copyFileSync(file, backup);
+      }
+      return normalizeSettings(data);
+    } catch {}
+  }
+  return normalizeSettings();
+}
+function writeNow() {
+  clearTimeout(saveTimer);
+  if (!settings) return;
+  try {
+    const file = settingsFile();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(`${file}.tmp`, JSON.stringify(settings, null, 2), 'utf8');
+    if (fs.existsSync(file)) fs.copyFileSync(file, `${file}.bak`);
+    fs.renameSync(`${file}.tmp`, file);
+  } catch (error) { console.error('settings save failed:', error.message); }
+}
+function persist() { clearTimeout(saveTimer); saveTimer = setTimeout(writeNow, 200); }
+
+/* ---------- renderer messaging ---------- */
+function send(channel, payload) {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+const snapshot = () => ({
+  settings, version: APP_VERSION, update,
+  statuses: Object.fromEntries(statuses), packaged: app.isPackaged
+});
+const pushState = () => send('state', snapshot());
+function log(level, message) {
+  settings.logs.push({ time: Date.now(), level, message: String(message).slice(0, 500) });
+  settings.logs = settings.logs.slice(-300);
+  persist();
+  pushState();
+}
+function fail(message) {
+  log('error', message);
+  if (Notification.isSupported()) new Notification({ title: 'Kick Account Manager', body: String(message).slice(0, 220) }).show();
+}
+function setStatus(key, status) {
+  if (statuses.get(key) === status) return;
+  statuses.set(key, status);
+  send('status', { key, status });
+}
+
+/* ---------- accounts and tabs ---------- */
+const findAccount = id => settings.accounts.find(a => a.id === String(id));
+function findTab(accountId, tabId) {
+  const account = findAccount(accountId);
+  const tab = account?.tabs.find(t => t.id === String(tabId));
+  if (!account || !tab) throw new Error('not-found');
+  return { account, tab };
+}
+
+function createView(account, tab) {
+  const key = viewKey(account.id, tab.id);
+  if (views.has(key)) return;
+  const view = new WebContentsView({
+    webPreferences: {
+      partition: partitionFor(account.id),
+      contextIsolation: true, nodeIntegration: false, sandbox: true,
+      backgroundThrottling: false, spellcheck: false
+    }
+  });
+  const wc = view.webContents;
+  view.setVisible(false);
+  view.setBounds({ x: 0, y: 0, width: 1280, height: 720 }); // hidden pages still get a real viewport
+  views.set(key, { view, accountId: account.id, tabId: tab.id });
+  win.contentView.addChildView(view);
+  wc.setAudioMuted(account.muted);
+
+  wc.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) wc.loadURL(url).catch(() => {});
+    return { action: 'deny' };
+  });
+  const remember = url => {
+    const current = settings.accounts.find(a => a.id === account.id)?.tabs.find(t => t.id === tab.id);
+    // Only Kick pages are remembered, so sign-in redirects (with tokens) are never stored.
+    if (!current || !/^https:\/\/(www\.)?kick\.com\/[^?#]*$/i.test(url) || current.url === url) return;
+    current.url = url;
+    persist();
+    pushState();
+  };
+  wc.on('did-navigate', (_e, url) => remember(url));
+  wc.on('did-navigate-in-page', (_e, url, isMainFrame) => { if (isMainFrame) remember(url); });
+  wc.on('did-start-loading', () => setStatus(key, 'loading'));
+  wc.on('did-stop-loading', () => { if (statuses.get(key) === 'loading') setStatus(key, 'ready'); });
+  wc.on('did-fail-load', (_e, code, description, _url, isMainFrame) => {
+    if (!isMainFrame || code === -3) return;
+    setStatus(key, 'error');
+    log('error', `${account.label} / ${tab.label}: ${description} (${code})`);
+  });
+  wc.on('render-process-gone', () => {
+    setStatus(key, 'error');
+    fail(`${account.label} / ${tab.label}: توقف محرك الصفحة.`);
+    if (!quitting) repair(key, account, tab);
+  });
+  wc.loadURL(tab.url).catch(() => {});
+}
+function closeView(key) {
+  const record = views.get(key);
+  if (!record) return;
+  views.delete(key);
+  statuses.delete(key);
+  health.delete(key);
+  try { win.contentView.removeChildView(record.view); } catch {}
+  try { record.view.webContents.close(); } catch {}
+}
+function syncViews() {
+  const wanted = new Set();
+  for (const account of settings.accounts.filter(a => a.enabled)) {
+    for (const tab of account.tabs) {
+      wanted.add(viewKey(account.id, tab.id));
+      createView(account, tab);
+    }
+  }
+  for (const key of [...views.keys()]) if (!wanted.has(key)) closeView(key);
+}
+// panes: the rectangles measured by the dashboard. Everything else is hidden, never destroyed.
+function applyLayout(panes) {
+  const byKey = new Map((panes || []).map(p => [p.key, p]));
+  for (const [key, { view }] of views) {
+    const p = byKey.get(key);
+    if (!p || p.width < 60 || p.height < 50) { view.setVisible(false); continue; }
+    view.setBounds({ x: Math.round(p.x), y: Math.round(p.y), width: Math.floor(p.width), height: Math.floor(p.height) });
+    view.webContents.setZoomFactor(Math.max(0.3, Math.min(1, p.zoom || 1)));
+    view.setVisible(true);
+  }
+}
+
+/* ---------- stream watchdog ---------- */
+function repair(key, account, tab) {
+  if (!settings.autoRepair) return;
+  const h = health.get(key) || { stalls: 0, reloads: [] };
+  health.set(key, h);
+  h.reloads = h.reloads.filter(t => Date.now() - t < 3600000);
+  if (h.reloads.length >= 3) {
+    if (!h.notified) fail(`${account.label} / ${tab.label}: فشل إصلاح البث بعد 3 محاولات.`);
+    h.notified = true;
+    return;
+  }
+  h.reloads.push(Date.now());
+  h.stalls = 0;
+  log('info', `${account.label} / ${tab.label}: إعادة تحميل التبويب المتعطل.`);
+  setTimeout(() => views.get(key)?.view.webContents.reload(), 3000);
+}
+async function watchStreams() {
+  for (const [key, { view, accountId, tabId }] of views) {
+    const wc = view.webContents;
+    if (wc.isDestroyed() || wc.isLoading() || wc.isCrashed()) continue;
+    let account, tab;
+    try { ({ account, tab } = findTab(accountId, tabId)); } catch { continue; }
+    if (!channelOf(wc.getURL())) continue;
+    if (statuses.get(key) === 'error') { repair(key, account, tab); continue; }
+    let video;
+    try {
+      video = await wc.executeJavaScript(`(() => {
+        const v = document.querySelector('video');
+        if (!v) return null;
+        if (v.paused && ${settings.autoRepair}) v.play().catch(() => {});
+        return { time: v.currentTime, frames: v.getVideoPlaybackQuality().totalVideoFrames, paused: v.paused, ended: v.ended };
+      })()`, true);
+    } catch { continue; }
+    const h = health.get(key) || { stalls: 0, reloads: [] };
+    health.set(key, h);
+    if (!video || video.ended) { h.stalls = 0; setStatus(key, 'ready'); continue; }
+    // Frames are only compared on screen: Chromium may skip decoding video in hidden views.
+    const onScreen = view.getVisible() && win.isVisible() && !win.isMinimized();
+    const moving = video.time !== h.time && !(onScreen && video.frames && video.frames === h.frames);
+    h.time = video.time;
+    h.frames = video.frames;
+    if (moving) { h.stalls = 0; h.notified = false; setStatus(key, 'live'); continue; }
+    h.stalls += 1;
+    if (h.stalls >= 3) {
+      setStatus(key, 'stalled');
+      if (!video.paused) repair(key, account, tab);
+    }
+  }
+}
+
+/* ---------- messages ---------- */
+const delay = ms => new Promise(r => setTimeout(r, ms));
+const CHAT_PROBE = message => `(() => {
+  const shown = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && !el.disabled && !el.readOnly; };
+  const attrs = el => ['placeholder','aria-label','data-placeholder','data-testid','name','class'].map(a => el.getAttribute(a) || '').join(' ').toLowerCase();
+  const box = [...document.querySelectorAll('textarea, input, [contenteditable="true"], [role="textbox"]')]
+    .filter(el => shown(el) && /chat|message|رسالة/.test(attrs(el)) && !/search|email|password|username|login/.test(attrs(el)))[0];
+  const text = box ? (box.isContentEditable ? box.innerText : box.value) : '';
+  const count = (document.body.innerText || '').split(${JSON.stringify(message)}).length - 1;
+  return { found: !!box, text: String(text || '').trim(), count, focus: box ? (box.focus(), true) : false };
+})()`;
+
+async function sendChat(account, tab, message, channel) {
+  const wc = views.get(viewKey(account.id, tab.id))?.view.webContents;
+  if (!wc || wc.isDestroyed()) throw new Error('التبويب غير مفتوح');
+  if (!message) throw new Error('نص الرسالة فارغ');
+  if (wc.isLoading()) throw new Error('الصفحة ما زالت تحمّل');
+  if (!channel || channelOf(wc.getURL()) !== channel) throw new Error(`التبويب ليس على قناة ${channel || 'محددة'}، لم يُرسل شيء`);
+  const before = await wc.executeJavaScript(CHAT_PROBE(message), true);
+  if (!before.found) throw new Error('لم أجد مربع المحادثة (تأكد من تسجيل الدخول)');
+  if (before.text) throw new Error('مربع المحادثة فيه نص مكتوب، لم يُرسل شيء');
+  // DevTools input works even when the view is hidden or the app is in the tray.
+  const dbg = wc.debugger;
+  if (!dbg.isAttached()) dbg.attach('1.3');
+  try {
+    await dbg.sendCommand('Input.insertText', { text: message });
+    const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+    await dbg.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', text: '\r', ...enter });
+    await dbg.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
+  } finally { try { dbg.detach(); } catch {} }
+  await delay(2500);
+  const after = await wc.executeJavaScript(CHAT_PROBE(message), true);
+  if (after.text || after.count <= before.count) throw new Error('تعذر تأكيد الإرسال، ولن يُعاد تلقائياً');
+}
+
+async function schedulerTick() {
+  const now = Date.now();
+  if (schedulerBusy || !settings.schedulesEnabled || now - settings.lastSchedulerAttemptAt < 30000) return;
+  for (const account of settings.accounts.filter(a => a.enabled)) {
+    for (const tab of account.tabs) {
+      const s = tab.schedule;
+      if (!s.enabled) continue;
+      if (!s.nextRunAt) { s.nextRunAt = now + s.intervalMinutes * 60000; persist(); continue; }
+      if (s.nextRunAt > now) continue;
+      schedulerBusy = true;
+      // Commit the next run before sending, so a crash can never repeat a message.
+      s.nextRunAt = now + s.intervalMinutes * 60000;
+      settings.lastSchedulerAttemptAt = now;
+      writeNow();
+      try {
+        await sendChat(account, tab, s.message, s.channel);
+        s.lastResult = 'تم الإرسال';
+        log('info', `أُرسلت "${s.message}" من ${account.label} إلى ${s.channel}.`);
+      } catch (error) {
+        s.lastResult = error.message;
+        fail(`${account.label} / ${tab.label}: ${error.message}`);
+      } finally {
+        s.lastRunAt = Date.now();
+        schedulerBusy = false;
+        persist();
+        pushState();
+      }
+      return; // one message at a time across all accounts
+    }
+  }
+}
+// After a restart or sleep, missed runs are skipped instead of sent in a burst.
+function skipMissedRuns() {
+  const now = Date.now();
+  for (const account of settings.accounts) {
+    for (const { schedule: s } of account.tabs) {
+      if (s.enabled && (!s.nextRunAt || s.nextRunAt <= now)) s.nextRunAt = now + s.intervalMinutes * 60000;
+    }
+  }
+}
+
+/* ---------- Chrome profiles (names only) ---------- */
+function detectProfiles() {
+  const root = path.join(process.env.LOCALAPPDATA || path.join(app.getPath('home'), 'AppData', 'Local'), 'Google', 'Chrome', 'User Data');
+  try {
+    const state = JSON.parse(fs.readFileSync(path.join(root, 'Local State'), 'utf8'));
+    return Object.entries(state.profile?.info_cache || {})
+      .filter(([dir]) => fs.existsSync(path.join(root, dir)))
+      .map(([directory, meta]) => ({ directory, name: meta.name || directory }))
+      .sort((a, b) => a.directory.localeCompare(b.directory, 'en', { numeric: true }));
+  } catch { return []; }
+}
+
+/* ---------- updates ---------- */
+function setUpdate(next) { update = next; pushState(); }
+function initUpdater() {
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.on('update-available', i => setUpdate({ state: 'available', version: i.version }));
+  autoUpdater.on('update-not-available', () => setUpdate({ state: 'latest' }));
+  autoUpdater.on('download-progress', p => setUpdate({ state: 'downloading', percent: Math.round(p.percent), version: update.version }));
+  autoUpdater.on('update-downloaded', i => setUpdate({ state: 'downloaded', version: i.version }));
+  autoUpdater.on('error', e => { setUpdate({ state: 'error' }); log('error', `التحديث: ${String(e.message).split('\n')[0]}`); });
+}
+
+/* ---------- system ---------- */
+function applyLoginItem() {
+  if (!app.isPackaged) return;
+  app.setLoginItemSettings({
+    openAtLogin: settings.startWithWindows,
+    path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath
+  });
+}
+function setSchedules(on) {
+  if (on && !settings.schedulesEnabled) skipMissedRuns();
+  settings.schedulesEnabled = on;
+  log('info', on ? 'استؤنفت المهام.' : 'أوقفت المهام مؤقتاً.');
+}
+function emergencyStop() {
+  settings.schedulesEnabled = false;
+  settings.autoRepair = false;
+  for (const a of settings.accounts) for (const t of a.tabs) t.schedule.enabled = false;
+  log('info', 'إيقاف طارئ: أُلغيت كل الجداول والإصلاح التلقائي.');
+}
+function buildTray() {
+  if (!tray) {
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: 16, height: 16 }));
+    tray.setToolTip('Kick Account Manager');
+    tray.on('double-click', () => win.show());
+  }
+  const t = settings.language === 'en'
+    ? ['Open Dashboard', 'Pause All Tasks', 'Resume All Tasks', 'Emergency Stop', 'Exit']
+    : ['فتح لوحة الحسابات', 'إيقاف كل المهام', 'استئناف المهام', 'إيقاف طارئ', 'خروج'];
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: t[0], click: () => win.show() },
+    { label: t[1], click: () => setSchedules(false) },
+    { label: t[2], click: () => setSchedules(true) },
+    { label: t[3], click: emergencyStop },
+    { type: 'separator' },
+    { label: t[4], click: () => { quitting = true; app.quit(); } }
+  ]));
+}
+
+/* ---------- actions from the interface ---------- */
+const actions = {
+  state: () => {},
+  addAccounts({ profiles = [], name }) {
+    const list = name ? [{ directory: '', name }] : profiles;
+    for (const p of list) {
+      if (p.directory && settings.accounts.some(a => a.profileDirectory === p.directory)) continue;
+      settings.accounts.push({
+        id: p.directory || newId('account'), label: String(p.name).slice(0, 60), profileDirectory: p.directory,
+        enabled: true, muted: false,
+        tabs: [{ id: 'kick-home', label: 'Kick', url: HOME_URL, schedule: normalizeSchedule() }]
+      });
+    }
+  },
+  removeAccount({ accountId }) { settings.accounts = settings.accounts.filter(a => a.id !== accountId); },
+  updateAccount({ accountId, label, enabled, muted }) {
+    const a = findAccount(accountId);
+    if (!a) throw new Error('not-found');
+    if (label?.trim()) a.label = label.trim().slice(0, 60);
+    if (enabled !== undefined) a.enabled = Boolean(enabled);
+    if (muted !== undefined) {
+      a.muted = Boolean(muted);
+      for (const r of views.values()) if (r.accountId === a.id) r.view.webContents.setAudioMuted(a.muted);
+    }
+  },
+  moveAccount({ accountId, step }) {
+    const i = settings.accounts.findIndex(a => a.id === accountId);
+    const j = i + step;
+    if (i < 0 || j < 0 || j >= settings.accounts.length) return;
+    [settings.accounts[i], settings.accounts[j]] = [settings.accounts[j], settings.accounts[i]];
+  },
+  saveTab({ accountId, tabId, url, label }) {
+    const account = findAccount(accountId);
+    if (!account) throw new Error('not-found');
+    const target = kickUrl(url);
+    const name = String(label || '').trim().slice(0, 60) || channelOf(target) || 'Kick';
+    if (!tabId) {
+      account.tabs.push({ id: newId('tab'), label: name, url: target, schedule: normalizeSchedule({ channel: channelOf(target) }) });
+      return;
+    }
+    const { tab } = findTab(accountId, tabId);
+    tab.label = name;
+    if (tab.url !== target) {
+      tab.url = target;
+      // A schedule belongs to a channel: moving the tab to another channel switches it off.
+      if (tab.schedule.channel !== channelOf(target)) Object.assign(tab.schedule, { enabled: false, channel: channelOf(target) });
+      views.get(viewKey(accountId, tabId))?.view.webContents.loadURL(target).catch(() => {});
+    }
+  },
+  removeTab({ accountId, tabId }) {
+    const { account } = findTab(accountId, tabId);
+    if (account.tabs.length > 1) account.tabs = account.tabs.filter(t => t.id !== tabId);
+  },
+  reloadTab({ accountId, tabId }) {
+    health.delete(viewKey(accountId, tabId));
+    views.get(viewKey(accountId, tabId))?.view.webContents.reload();
+  },
+  saveSchedule({ accountId, tabId, message, intervalMinutes, enabled, firstRunAt }) {
+    const { tab } = findTab(accountId, tabId);
+    const text = String(message || '').trim();
+    const channel = channelOf(tab.url);
+    if (enabled && !text) throw new Error('empty-message');
+    if (enabled && !channel) throw new Error('no-channel');
+    const next = normalizeSchedule({ ...tab.schedule, message: text, intervalMinutes, enabled, channel });
+    next.nextRunAt = enabled ? (Number(firstRunAt) > Date.now() ? Number(firstRunAt) : Date.now() + next.intervalMinutes * 60000) : null;
+    next.lastResult = '';
+    tab.schedule = next;
+    if (text && !settings.templates.includes(text)) settings.templates = [text, ...settings.templates].slice(0, 30);
+  },
+  async sendNow({ accountId, tabId, message }) {
+    const { account, tab } = findTab(accountId, tabId);
+    if (schedulerBusy) throw new Error('busy');
+    schedulerBusy = true;
+    try {
+      await sendChat(account, tab, String(message || '').trim().slice(0, 400), channelOf(tab.url));
+      log('info', `إرسال يدوي من ${account.label} إلى ${channelOf(tab.url)}.`);
+    } finally {
+      settings.lastSchedulerAttemptAt = Date.now();
+      schedulerBusy = false;
+    }
+  },
+  setSettings(patch) {
+    if ('schedulesEnabled' in patch) setSchedules(Boolean(patch.schedulesEnabled));
+    const allowed = ['language', 'theme', 'minimizeToTray', 'startWithWindows', 'autoRepair'];
+    const next = { ...settings };
+    for (const k of allowed) if (k in patch) next[k] = patch[k];
+    settings = normalizeSettings(next);
+    applyLoginItem();
+    buildTray();
+  },
+  emergencyStop,
+  clearLogs() { settings.logs = []; },
+  async checkUpdate() {
+    if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) throw new Error('setup-only');
+    setUpdate({ state: 'checking' });
+    await autoUpdater.checkForUpdates();
+  },
+  async downloadUpdate() { await autoUpdater.downloadUpdate(); },
+  installUpdate() { if (update.state === 'downloaded') { quitting = true; writeNow(); autoUpdater.quitAndInstall(); } }
+};
+
+function fromUi(event) { return win && event.sender === win.webContents; }
+ipcMain.handle('act', async (event, name, data) => {
+  if (!fromUi(event) || !Object.hasOwn(actions, name)) return { error: 'denied' };
+  try {
+    await actions[name](data || {});
+    syncViews();
+    persist();
+    return { state: snapshot() };
+  } catch (error) { return { error: error.message, state: snapshot() }; }
+});
+ipcMain.handle('detect', event => (fromUi(event) ? detectProfiles() : []));
+ipcMain.on('layout', (event, panes) => { if (fromUi(event)) applyLayout(panes); });
+
+/* ---------- start ---------- */
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1400, height: 860, minWidth: 1000, minHeight: 640,
+    backgroundColor: '#0b0e10', title: 'Kick Account Manager',
+    icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  win.maximize();
+  win.loadFile(path.join(__dirname, 'index.html'));
+  win.webContents.once('did-finish-load', syncViews);
+  win.on('close', event => {
+    if (!quitting && settings.minimizeToTray) { event.preventDefault(); win.hide(); }
+    else quitting = true;
+  });
+  win.on('closed', () => app.quit());
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    settings = readSettings();
+    skipMissedRuns();
+    initUpdater();
+    createWindow();
+    buildTray();
+    applyLoginItem();
+    powerSaveBlocker.start('prevent-app-suspension');
+    setInterval(() => schedulerTick().catch(e => fail(e.message)), 2500);
+    setInterval(() => watchStreams().catch(e => console.error(e.message)), 20000);
+  });
+}
+app.on('before-quit', () => { quitting = true; writeNow(); });
