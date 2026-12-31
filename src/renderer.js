@@ -2,7 +2,7 @@
 
 const TEXT = {
   ar: {
-    dashboard: 'كل الحسابات', accounts: 'الحسابات', channels: 'القنوات', messages: 'الرسائل والجدولة', log: 'السجل', settings: 'الإعدادات', about: 'حول',
+    points: 'النقاط', quality: 'الجودة', auto: 'تلقائي', muteAll: 'كتم الكل', unmuteAll: 'تشغيل الصوت', forAll: '+ قناة للكل', power: 'تشغيل / إطفاء', off: 'مطفي', channelsMany: 'أسماء القنوات أو روابطها (أكثر من واحدة: سطر أو مسافة)', everyone: 'أضفها لكل الحسابات', refresh: 'تحديث', updated: 'آخر قراءة', pointsNote: 'تُقرأ من صفحة القناة كل 20 ثانية، وتحتاج تسجيل الدخول وظهور المحادثة.', saveAll: 'حفظ الجدولة', hint: 'علّم التبويبات التي تريد الإرسال فيها.', dashboard: 'كل الحسابات', accounts: 'الحسابات', channels: 'القنوات', messages: 'الرسائل والجدولة', log: 'السجل', settings: 'الإعدادات', about: 'حول',
     addAccount: '+ حساب', addTab: '+ تبويب', tabs: 'تبويبات', mute: 'كتم', reload: 'تحديث', edit: 'تعديل', close: 'إغلاق', remove: 'إزالة', save: 'حفظ', cancel: 'إلغاء', add: 'إضافة',
     empty: 'أضف حساباتك للبدء', choose: 'اختيار الحسابات', noProfiles: 'لم يُعثر على ملفات Chrome جديدة.', manual: 'أو أضف حساباً باسم', loginOnce: 'سجّل الدخول إلى Kick مرة واحدة داخل كل حساب.',
     channelOrUrl: 'اسم القناة أو رابط Kick', tabName: 'اسم التبويب (اختياري)', newTab: 'تبويب جديد', editTab: 'تعديل التبويب', editAccount: 'تعديل الحساب', name: 'الاسم',
@@ -14,7 +14,7 @@ const TEXT = {
     errors: { 'bad-url': 'اكتب اسم قناة أو رابط kick.com فقط.', 'empty-message': 'اكتب الرسالة أولاً.', 'no-channel': 'هذا التبويب ليس على قناة. افتح قناة أولاً.', 'setup-only': 'التحديث يعمل في النسخة المثبتة بملف Setup فقط.', busy: 'يوجد إرسال جارٍ.' }
   },
   en: {
-    dashboard: 'All accounts', accounts: 'Accounts', channels: 'Channels', messages: 'Messages & schedule', log: 'Log', settings: 'Settings', about: 'About',
+    points: 'Points', quality: 'Quality', auto: 'Auto', muteAll: 'Mute all', unmuteAll: 'Unmute all', forAll: '+ Channel for all', power: 'Turn on / off', off: 'Off', channelsMany: 'Channel names or links (several: new line or space)', everyone: 'Add to every account', refresh: 'Refresh', updated: 'Last read', pointsNote: 'Read from the channel page every 20 seconds; needs sign-in and a visible chat.', saveAll: 'Save schedules', hint: 'Tick the tabs that should send.', dashboard: 'All accounts', accounts: 'Accounts', channels: 'Channels', messages: 'Messages & schedule', log: 'Log', settings: 'Settings', about: 'About',
     addAccount: '+ Account', addTab: '+ Tab', tabs: 'tabs', mute: 'Mute', reload: 'Reload', edit: 'Edit', close: 'Close', remove: 'Remove', save: 'Save', cancel: 'Cancel', add: 'Add',
     empty: 'Add your accounts to start', choose: 'Choose accounts', noProfiles: 'No new Chrome profiles found.', manual: 'Or add an account named', loginOnce: 'Sign in to Kick once inside each account.',
     channelOrUrl: 'Channel name or Kick link', tabName: 'Tab name (optional)', newTab: 'New tab', editTab: 'Edit tab', editAccount: 'Edit account', name: 'Name',
@@ -40,10 +40,9 @@ const ABOUT = {
 };
 
 let state = null;
-let route = 'dashboard';   // dashboard | account:<id> | channels | messages | log | settings | about
+let route = 'dashboard';   // dashboard | account:<id> | channels | messages | points | log | settings | about
 let big = null;            // enlarged account on the dashboard
 const solo = new Map();    // accountId -> tab shown alone
-let pick = null;           // { accountId, tabId } in the messages page
 let modalOpen = false;
 
 const $ = id => document.getElementById(id);
@@ -57,7 +56,7 @@ function h(tag, props = {}, ...kids) {
   for (const [k, v] of Object.entries(props)) {
     if (k === 'class') el.className = v;
     else if (k === 'data') Object.assign(el.dataset, v);
-    else if (k in el) el[k] = v;
+    else if (k in el && k !== 'list') el[k] = v;
     else el.setAttribute(k, v);
   }
   el.append(...kids.flat().filter(x => x !== null && x !== false && x !== undefined));
@@ -91,7 +90,7 @@ function layout() {
       const c = slot.closest('.account').getBoundingClientRect();
       const x = Math.max(r.left, c.left), y = Math.max(r.top, c.top);
       const width = Math.min(r.right, c.right) - x, height = Math.min(r.bottom, c.bottom) - y;
-      return { key: slot.dataset.key, x: Math.ceil(x), y: Math.ceil(y), width, height, zoom: width / 1000 };
+      return { key: slot.dataset.key, x: Math.ceil(x), y: Math.ceil(y), width, height, zoom: Math.min(width / 1100, height / 620) };
     });
     window.kam.layout(panes);
   });
@@ -125,16 +124,35 @@ function accountCard(account) {
       h('strong', {}, account.label),
       h('small', {}, `${account.tabs.length} ${t('tabs')}`),
       h('span', { class: 'spacer' }),
+      btn('⏻', () => act('updateAccount', { accountId: account.id, enabled: false }), 'icon', t('power')),
       btn(account.muted ? '🔇' : '🔊', () => act('updateAccount', { accountId: account.id, muted: !account.muted }), 'icon', t('mute')),
-      btn(t('addTab'), () => tabModal(account), 'add-tab'),
+      btn(t('addTab'), () => channelModal(account), 'add-tab'),
       route === 'dashboard' && btn(big === account.id ? '⤡' : '⤢', enlarge, 'icon')),
     account.tabs.length > 1 && h('div', { class: 'chips' }, account.tabs.map(tab =>
       btn(tab.label, () => { solo.get(account.id) === tab.id ? solo.delete(account.id) : solo.set(account.id, tab.id); render(); },
         `chip${solo.get(account.id) === tab.id ? ' active' : ''}`))),
     tabs);
 }
+function channelModal(account) {
+  const names = h('textarea', { id: 'channelNames', rows: 3, placeholder: 'abodby tmsahff', dir: 'ltr' });
+  const label = h('input', {});
+  const everyone = h('input', { type: 'checkbox', checked: !account });
+  const save = async () => {
+    if (await act('addChannels', { accountId: account?.id, everyone: everyone.checked, channels: names.value, label: label.value })) {
+      solo.clear();
+      closeModal();
+      render();
+    }
+  };
+  openModal(h('h2', {}, account ? `${t('newTab')} · ${account.label}` : t('forAll')),
+    field(t('channelsMany'), names), field(t('tabName'), label),
+    h('label', { class: 'check' }, everyone, t('everyone')),
+    actionsRow(h('button', { id: 'channelSave', class: 'primary', onclick: save }, t('add'))));
+  names.focus();
+}
 function board(accounts) {
   if (!accounts.length) {
+    if (cfg().accounts.length) return h('div', { class: 'empty' }, t('off'));
     return h('div', { class: 'empty' }, h('h2', {}, t('empty')), btn(t('choose'), accountModal, 'primary'));
   }
   if (!accounts.some(a => a.id === big)) big = null;
@@ -218,49 +236,47 @@ function channelsPage() {
     h('i', { class: `dot ${state.statuses[keyOf(a.id, tab.id)] || ''}`, data: { dot: keyOf(a.id, tab.id) } }),
     h('div', { class: 'grow' }, h('strong', {}, `${tab.label} · ${a.label}`), h('small', { dir: 'ltr' }, tab.url)),
     tab.schedule.enabled && h('small', {}, `${tab.schedule.message} / ${tab.schedule.intervalMinutes}`),
-    btn(t('messages'), () => { pick = { accountId: a.id, tabId: tab.id }; go('messages'); }),
+    btn(t('messages'), () => go('messages')),
     btn(t('edit'), () => tabModal(a, tab))))));
   return [accounts, channels];
 }
-function scheduleList() {
-  const rows = cfg().accounts.flatMap(a => a.tabs.filter(x => x.schedule.enabled || x.schedule.lastRunAt).map(tab => {
-    const s = tab.schedule;
-    return h('div', { class: 'row' },
-      h('div', { class: 'grow' }, h('strong', {}, `${s.message} → ${s.channel}`),
-        h('small', {}, `${a.label} · ${s.enabled && s.nextRunAt ? `${t('next')}: ${when(s.nextRunAt)}` : t('disabled')}${s.lastRunAt ? ` · ${when(s.lastRunAt)}: ${s.lastResult}` : ''}`)),
-      btn(t('edit'), () => { pick = { accountId: a.id, tabId: tab.id }; render(true); }));
-  }));
-  return [h('h2', {}, t('scheduled')), ...(rows.length ? rows : [h('span', { class: 'muted' }, t('none'))])];
+function scheduleStatus(s) {
+  return [s.enabled && s.nextRunAt ? `${t('next')}: ${when(s.nextRunAt)}` : '', s.lastRunAt ? `${when(s.lastRunAt)}: ${s.lastResult}` : ''].filter(Boolean).join(' · ');
 }
 function messagesPage() {
-  const accounts = cfg().accounts;
-  if (!accounts.length) return [h('div', { class: 'empty' }, t('empty'))];
-  const account = accounts.find(a => a.id === pick?.accountId) || accounts[0];
-  const tab = account.tabs.find(x => x.id === pick?.tabId) || account.tabs.find(x => !/kick\.com\/?$/.test(x.url)) || account.tabs[0];
-  pick = { accountId: account.id, tabId: tab.id };
-  const s = tab.schedule;
-  const select = (id, items, value, onchange) => {
-    const el = h('select', { id, onchange: () => onchange(el.value) }, items.map(([v, label]) => h('option', { value: v }, label)));
-    el.value = value;
-    return el;
-  };
-  const message = h('textarea', { rows: 2, maxLength: 400, value: s.message, dir: 'auto' });
-  const every = h('input', { type: 'number', min: 5, max: 1440, value: s.intervalMinutes });
-  const first = h('input', { type: 'datetime-local' });
-  const enabled = h('input', { type: 'checkbox', checked: s.enabled });
-  const data = () => ({ ...pick, message: message.value, intervalMinutes: every.value, enabled: enabled.checked, firstRunAt: first.value ? new Date(first.value).getTime() : null });
-  const templates = select('tpl', [['', '—'], ...cfg().templates.map(x => [x, x])], '', v => { if (v) message.value = v; });
-  return [h('div', { class: 'panel' },
-    h('div', { class: 'form' },
-      field(t('account'), select('selAccount', accounts.map(a => [a.id, a.label]), account.id, v => { pick = { accountId: v }; render(true); })),
-      field(t('channel'), select('selTab', account.tabs.map(x => [x.id, x.label]), tab.id, v => { pick = { accountId: account.id, tabId: v }; render(true); })),
-      h('label', { class: 'wide' }, t('message'), message, templates),
-      field(t('every'), every), field(t('first'), first),
-      h('label', { class: 'check wide' }, enabled, t('scheduleOn')),
-      h('div', { class: 'actions wide' },
-        btn(t('sendNow'), () => { if (message.value.trim() && confirm(t('confirmSend'))) act('sendNow', data(), t('sent')); }),
-        btn(t('save'), () => act('saveSchedule', data(), t('saved')), 'primary')))),
-  h('div', { class: 'panel', id: 'scheduleList' }, scheduleList())];
+  const rows = [];
+  const panels = cfg().accounts.map(account => h('div', { class: 'panel' }, h('h2', {}, account.label), account.tabs.map(tab => {
+    const s = tab.schedule;
+    const ids = { accountId: account.id, tabId: tab.id };
+    const enabled = h('input', { type: 'checkbox', checked: s.enabled });
+    const message = h('input', { value: s.message, maxLength: 400, dir: 'auto', list: 'templates' });
+    const every = h('input', { type: 'number', min: 5, max: 1440, value: s.intervalMinutes, class: 'mins' });
+    rows.push(() => ({ ...ids, enabled: enabled.checked, message: message.value, intervalMinutes: every.value }));
+    return h('div', { class: 'row schedule' },
+      h('label', { class: 'check name' }, enabled, tab.label),
+      h('div', { class: 'grow' }, message), every,
+      btn(t('sendNow'), () => { if (message.value.trim() && confirm(t('confirmSend'))) act('sendNow', { ...ids, message: message.value }, t('sent')); }),
+      h('small', { class: 'status', data: { status: `${account.id}|${tab.id}` } }, scheduleStatus(s)));
+  })));
+  const save = () => act('saveSchedules', { items: rows.map(read => read()) }, t('saved'));
+  return [h('datalist', { id: 'templates' }, cfg().templates.map(x => h('option', { value: x }))),
+    h('div', { class: 'panel actions', id: 'scheduleTop' }, h('span', { class: 'muted grow' }, `${t('hint')} ${t('every')}`), btn(t('saveAll'), save, 'primary')),
+    ...panels];
+}
+function refreshStatuses() {
+  for (const account of cfg().accounts) for (const tab of account.tabs) {
+    const el = [...document.querySelectorAll('[data-status]')].find(x => x.dataset.status === `${account.id}|${tab.id}`);
+    if (el) el.textContent = scheduleStatus(tab.schedule);
+  }
+}
+function pointsPage() {
+  const channels = [...new Set(cfg().accounts.flatMap(a => a.tabs.map(x => /kick\.com\/([^/?#]+)/.exec(x.url)?.[1]?.toLowerCase())).filter(Boolean))];
+  return [h('div', { class: 'panel actions' }, h('span', { class: 'muted grow' }, t('pointsNote')), btn(t('refresh'), () => act('refreshPoints'), 'primary')),
+    ...channels.map(channel => h('div', { class: 'panel' }, h('h2', { dir: 'ltr' }, channel), cfg().accounts.map(a => {
+      const p = cfg().points[`${a.id}|${channel}`];
+      return h('div', { class: 'row' }, h('span', { class: 'grow' }, a.label),
+        h('strong', { dir: 'ltr' }, p ? p.value : '—'), h('small', {}, p ? `${t('updated')} ${when(p.at)}` : ''));
+    })))];
 }
 function logPage() {
   return [h('div', { class: 'panel' }, h('div', { class: 'actions' }, btn(t('clear'), () => act('clearLogs'))),
@@ -294,6 +310,10 @@ function aboutPage() {
 
 /* ---------- shell ---------- */
 function go(next) { route = next; render(true); }
+function remember() {
+  const ui = { route, big, solo: Object.fromEntries(solo) };
+  if (JSON.stringify(ui) !== JSON.stringify(cfg().ui)) { cfg().ui = ui; window.kam.act('saveUi', ui); }
+}
 
 function render(fresh = false) {
   const s = cfg();
@@ -311,7 +331,7 @@ function render(fresh = false) {
     btn(t('addAccount'), accountModal, 'nav'),
     h('div', { class: 'spacer' }),
     btn(`⟳ ${t('updates')}${state.update.state === 'available' ? ' ●' : ''}`, () => { go('settings'); $('page').scrollTop = $('page').scrollHeight; act('checkUpdate'); }, 'nav'),
-    ...['channels', 'messages', 'log', 'settings', 'about'].map(x => nav(x, t(x))));
+    ...['points', 'channels', 'messages', 'log', 'settings', 'about'].map(x => nav(x, t(x))));
 
   const one = route.startsWith('account:') && active.find(a => `account:${a.id}` === route);
   if (route.startsWith('account:') && !one) route = 'dashboard';
@@ -320,6 +340,7 @@ function render(fresh = false) {
     h('h1', {}, one ? one.label : t(route)),
     h('span', { class: 'muted' }, isBoard && !one ? `${active.length} ${t('accounts')} · ${active.reduce((n, a) => n + a.tabs.length, 0)} ${t('tabs')}` : ''),
     h('span', { class: 'spacer' }),
+    ...(isBoard ? toolbar(active) : []),
     h('span', { class: 'error' }, s.schedulesEnabled ? '' : `⏸ ${t('schedules')}`));
 
   const page = $('page');
@@ -327,10 +348,23 @@ function render(fresh = false) {
   if (isBoard) page.replaceChildren(board(one ? [one] : active));
   else if (route === 'messages') {
     // Do not rebuild the form while the user is typing in it.
-    if (!fresh && $('scheduleList')) $('scheduleList').replaceChildren(...scheduleList());
+    if (!fresh && $('scheduleTop')) refreshStatuses();
     else page.replaceChildren(...messagesPage());
-  } else page.replaceChildren(...{ channels: channelsPage, log: logPage, settings: settingsPage, about: aboutPage }[route]());
+  } else page.replaceChildren(...{ channels: channelsPage, points: pointsPage, log: logPage, settings: settingsPage, about: aboutPage }[route]());
+  remember();
   layout();
+}
+// Buttons above the board: quality for every stream, mute all, add channels, turned-off accounts.
+function toolbar(active) {
+  const quality = h('select', { class: 'quality', title: t('quality'), onchange: () => act('setQuality', { quality: quality.value }) },
+    ['', '160', '360', '480', '720', '1080'].map(q => h('option', { value: q }, `${t('quality')}: ${q ? `${q}p` : t('auto')}`)));
+  quality.value = cfg().quality;
+  const silent = active.length && active.every(a => a.muted);
+  return [
+    ...cfg().accounts.filter(a => !a.enabled).map(a => btn(`⏻ ${a.label}`, () => act('updateAccount', { accountId: a.id, enabled: true }), 'off', t('power'))),
+    quality,
+    btn(silent ? t('unmuteAll') : t('muteAll'), () => act('muteAll', { muted: !silent })),
+    btn(t('forAll'), () => channelModal(null), 'primary')];
 }
 
 window.kam.onState(next => { const first = !state; state = next; render(first); });
@@ -345,6 +379,8 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && modalOpen) c
 
 window.kam.act('state').then(result => {
   state = result.state;
+  ({ route, big } = cfg().ui);
+  for (const [id, tab] of Object.entries(cfg().ui.solo || {})) solo.set(id, tab);
   render(true);
   if (!cfg().accounts.length) accountModal();
 });

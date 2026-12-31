@@ -11,6 +11,7 @@ const { autoUpdater } = require('electron-updater');
 
 const APP_VERSION = app.getVersion();
 const HOME_URL = 'https://kick.com/';
+const QUALITIES = ['', '160', '360', '480', '720', '1080'];
 
 // Move Electron app/session/cache/temp data off the system drive before Chromium starts.
 // This matters because Electron's sessionData defaults to userData (normally under C:\\Users\\...\\AppData).
@@ -131,7 +132,9 @@ function normalizeSettings(input = {}) {
       const url = String(t.url || HOME_URL);
       const schedule = normalizeSchedule(t.schedule);
       if (!schedule.channel) schedule.channel = channelOf(url);
-      return { id: String(t.id || `tab-${j + 1}`), label: String(t.label || channelOf(url) || 'Kick'), url, schedule };
+      // Automatic names follow the channel; only a name the user typed stays.
+      const custom = t.custom ?? !['', 'kick', 'kick.com', 'www.kick.com', channelOf(url)].includes(String(t.label || '').toLowerCase());
+      return { id: String(t.id || `tab-${j + 1}`), label: custom ? String(t.label) : channelOf(url) || 'Kick', custom: Boolean(custom), url, schedule };
     })
   }));
   return {
@@ -143,6 +146,9 @@ function normalizeSettings(input = {}) {
     startWithWindows: Boolean(input.startWithWindows),
     schedulesEnabled: input.schedulesEnabled !== false,
     autoRepair: input.autoRepair !== false,
+    quality: QUALITIES.includes(input.quality) ? input.quality : '',
+    ui: { route: 'dashboard', big: null, solo: {}, ...input.ui },
+    points: { ...input.points },
     templates: (Array.isArray(input.templates) ? input.templates : ['!claim']).slice(0, 30),
     logs: (Array.isArray(input.logs) ? input.logs : []).slice(-300),
     lastSchedulerAttemptAt: Number(input.lastSchedulerAttemptAt) || 0
@@ -191,7 +197,7 @@ function log(level, message) {
 }
 function fail(message) {
   log('error', message);
-  if (Notification.isSupported()) new Notification({ title: 'Kick Account Manager', body: String(message).slice(0, 220) }).show();
+  if (Notification.isSupported()) new Notification({ title: 'Kick Account Manager', body: String(message).slice(0, 220), silent: true }).show();
 }
 function setStatus(key, status) {
   if (statuses.get(key) === status) return;
@@ -215,6 +221,7 @@ function createView(account, tab) {
     webPreferences: {
       partition: partitionFor(account.id),
       contextIsolation: true, nodeIntegration: false, sandbox: true,
+      preload: path.join(__dirname, 'view-preload.js'),
       backgroundThrottling: false, spellcheck: false
     }
   });
@@ -234,6 +241,7 @@ function createView(account, tab) {
     // Only Kick pages are remembered, so sign-in redirects (with tokens) are never stored.
     if (!current || !/^https:\/\/(www\.)?kick\.com\/[^?#]*$/i.test(url) || current.url === url) return;
     current.url = url;
+    if (!current.custom) current.label = channelOf(url) || 'Kick';
     persist();
     pushState();
   };
@@ -308,6 +316,7 @@ async function watchStreams() {
     try { ({ account, tab } = findTab(accountId, tabId)); } catch { continue; }
     if (!channelOf(wc.getURL())) continue;
     if (statuses.get(key) === 'error') { repair(key, account, tab); continue; }
+    await readPoints(wc, account);
     let video;
     try {
       video = await wc.executeJavaScript(`(() => {
@@ -334,8 +343,35 @@ async function watchStreams() {
   }
 }
 
+/* ---------- channel points (only what the page itself shows) ---------- */
+const POINTS_PROBE = `(() => {
+  const box = [...document.querySelectorAll('textarea, [contenteditable="true"], [role="textbox"]')]
+    .find(el => el.getBoundingClientRect().width > 0 && /chat|message/i.test(['placeholder','aria-label','data-testid','class'].map(a => el.getAttribute(a) || '').join(' ')));
+  if (!box) return null;
+  const base = box.getBoundingClientRect();
+  const found = [...document.querySelectorAll('span, div, p, button')]
+    .filter(el => !el.children.length && /^\\d[\\d,.]*\\s?[KM]?$/i.test(el.textContent.trim()))
+    .map(el => ({ r: el.getBoundingClientRect(), text: el.textContent.trim() }))
+    .filter(x => x.r.width > 0 && x.r.top >= base.bottom - 4 && x.r.top < base.bottom + 90 && x.r.left >= base.left - 60 && x.r.left < base.right)
+    .sort((a, b) => a.r.left - b.r.left);
+  return found.length ? found[0].text : null;
+})()`;
+async function readPoints(wc, account) {
+  const channel = channelOf(wc.getURL());
+  if (!channel) return;
+  let value;
+  try { value = await wc.executeJavaScript(POINTS_PROBE, true); } catch { return; }
+  if (!value) return;
+  const key = `${account.id}|${channel}`;
+  const changed = settings.points[key]?.value !== value;
+  settings.points[key] = { value, at: Date.now() };
+  persist();
+  if (changed) pushState();
+}
+
 /* ---------- messages ---------- */
 const delay = ms => new Promise(r => setTimeout(r, ms));
+class Busy extends Error {}
 const CHAT_PROBE = message => `(() => {
   const shown = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && !el.disabled && !el.readOnly; };
@@ -344,7 +380,9 @@ const CHAT_PROBE = message => `(() => {
     .filter(el => shown(el) && /chat|message|رسالة/.test(attrs(el)) && !/search|email|password|username|login/.test(attrs(el)))[0];
   const text = box ? (box.isContentEditable ? box.innerText : box.value) : '';
   const count = (document.body.innerText || '').split(${JSON.stringify(message)}).length - 1;
-  return { found: !!box, text: String(text || '').trim(), count, focus: box ? (box.focus(), true) : false };
+  // Focus only an empty box, so text the user is typing is never touched.
+  if (box && !String(text || '').trim()) box.focus();
+  return { found: !!box, text: String(text || '').trim(), count };
 })()`;
 
 async function sendChat(account, tab, message, channel) {
@@ -355,7 +393,7 @@ async function sendChat(account, tab, message, channel) {
   if (!channel || channelOf(wc.getURL()) !== channel) throw new Error(`التبويب ليس على قناة ${channel || 'محددة'}، لم يُرسل شيء`);
   const before = await wc.executeJavaScript(CHAT_PROBE(message), true);
   if (!before.found) throw new Error('لم أجد مربع المحادثة (تأكد من تسجيل الدخول)');
-  if (before.text) throw new Error('مربع المحادثة فيه نص مكتوب، لم يُرسل شيء');
+  if (before.text) throw new Busy('أنت تكتب في المحادثة، تأجل الإرسال دقيقة');
   // DevTools input works even when the view is hidden or the app is in the tray.
   const dbg = wc.debugger;
   if (!dbg.isAttached()) dbg.attach('1.3');
@@ -367,6 +405,7 @@ async function sendChat(account, tab, message, channel) {
   } finally { try { dbg.detach(); } catch {} }
   await delay(2500);
   const after = await wc.executeJavaScript(CHAT_PROBE(message), true);
+  wc.executeJavaScript('document.activeElement?.blur()').catch(() => {});
   if (after.text || after.count <= before.count) throw new Error('تعذر تأكيد الإرسال، ولن يُعاد تلقائياً');
 }
 
@@ -390,7 +429,8 @@ async function schedulerTick() {
         log('info', `أُرسلت "${s.message}" من ${account.label} إلى ${s.channel}.`);
       } catch (error) {
         s.lastResult = error.message;
-        fail(`${account.label} / ${tab.label}: ${error.message}`);
+        if (error instanceof Busy) s.nextRunAt = Date.now() + 60000;
+        else fail(`${account.label} / ${tab.label}: ${error.message}`);
       } finally {
         s.lastRunAt = Date.now();
         schedulerBusy = false;
@@ -504,17 +544,68 @@ const actions = {
     if (i < 0 || j < 0 || j >= settings.accounts.length) return;
     [settings.accounts[i], settings.accounts[j]] = [settings.accounts[j], settings.accounts[i]];
   },
+  addChannels({ accountId, everyone, channels, label }) {
+    const urls = [...new Set(String(channels || '').split(/[\s,،]+/).filter(Boolean).map(kickUrl))].filter(channelOf);
+    if (!urls.length) throw new Error('bad-url');
+    const targets = everyone ? settings.accounts.filter(a => a.enabled) : [findAccount(accountId)].filter(Boolean);
+    for (const account of targets) {
+      for (const url of urls) {
+        const channel = channelOf(url);
+        if (account.tabs.some(t => channelOf(t.url) === channel)) continue;
+        const name = urls.length === 1 ? String(label || '').trim().slice(0, 60) : '';
+        const tab = { id: newId('tab'), label: name || channel, custom: Boolean(name), url, schedule: normalizeSchedule({ channel }) };
+        // An untouched home tab is replaced instead of being left beside the channel.
+        const [first] = account.tabs;
+        if (account.tabs.length === 1 && !channelOf(first.url) && !first.schedule.enabled) {
+          closeView(viewKey(account.id, first.id));
+          account.tabs = [tab];
+        } else account.tabs.push(tab);
+      }
+    }
+  },
+  muteAll({ muted }) { for (const a of settings.accounts) actions.updateAccount({ accountId: a.id, muted }); },
+  setQuality({ quality }) {
+    if (!QUALITIES.includes(quality)) return;
+    settings.quality = quality;
+    for (const { view } of views.values()) view.webContents.reload();
+  },
+  saveUi({ route, big, solo }) { settings.ui = { route, big, solo }; },
+  async refreshPoints() {
+    for (const { view, accountId } of views.values()) {
+      const account = findAccount(accountId);
+      if (account) await readPoints(view.webContents, account);
+    }
+  },
+  saveSchedules({ items = [] }) {
+    for (const item of items) {
+      const { tab } = findTab(item.accountId, item.tabId);
+      const text = String(item.message || '').trim();
+      const old = tab.schedule;
+      const next = normalizeSchedule({ ...old, message: text, intervalMinutes: item.intervalMinutes, enabled: item.enabled, channel: channelOf(tab.url) });
+      // An unchanged schedule keeps its countdown.
+      if (old.enabled === next.enabled && old.message === next.message && old.intervalMinutes === next.intervalMinutes && old.channel === next.channel) continue;
+      if (next.enabled && !text) throw new Error('empty-message');
+      if (next.enabled && !next.channel) throw new Error('no-channel');
+      next.nextRunAt = next.enabled ? Date.now() + next.intervalMinutes * 60000 : null;
+      next.lastResult = '';
+      tab.schedule = next;
+      if (text && !settings.templates.includes(text)) settings.templates = [text, ...settings.templates].slice(0, 30);
+    }
+  },
   saveTab({ accountId, tabId, url, label }) {
     const account = findAccount(accountId);
     if (!account) throw new Error('not-found');
     const target = kickUrl(url);
-    const name = String(label || '').trim().slice(0, 60) || channelOf(target) || 'Kick';
+    const typed = String(label || '').trim().slice(0, 60);
+    const name = typed || channelOf(target) || 'Kick';
+    const custom = Boolean(typed) && typed !== channelOf(target);
     if (!tabId) {
-      account.tabs.push({ id: newId('tab'), label: name, url: target, schedule: normalizeSchedule({ channel: channelOf(target) }) });
+      account.tabs.push({ id: newId('tab'), label: name, custom, url: target, schedule: normalizeSchedule({ channel: channelOf(target) }) });
       return;
     }
     const { tab } = findTab(accountId, tabId);
     tab.label = name;
+    tab.custom = custom;
     if (tab.url !== target) {
       tab.url = target;
       // A schedule belongs to a channel: moving the tab to another channel switches it off.
@@ -529,18 +620,6 @@ const actions = {
   reloadTab({ accountId, tabId }) {
     health.delete(viewKey(accountId, tabId));
     views.get(viewKey(accountId, tabId))?.view.webContents.reload();
-  },
-  saveSchedule({ accountId, tabId, message, intervalMinutes, enabled, firstRunAt }) {
-    const { tab } = findTab(accountId, tabId);
-    const text = String(message || '').trim();
-    const channel = channelOf(tab.url);
-    if (enabled && !text) throw new Error('empty-message');
-    if (enabled && !channel) throw new Error('no-channel');
-    const next = normalizeSchedule({ ...tab.schedule, message: text, intervalMinutes, enabled, channel });
-    next.nextRunAt = enabled ? (Number(firstRunAt) > Date.now() ? Number(firstRunAt) : Date.now() + next.intervalMinutes * 60000) : null;
-    next.lastResult = '';
-    tab.schedule = next;
-    if (text && !settings.templates.includes(text)) settings.templates = [text, ...settings.templates].slice(0, 30);
   },
   async sendNow({ accountId, tabId, message }) {
     const { account, tab } = findTab(accountId, tabId);
@@ -584,6 +663,7 @@ ipcMain.handle('act', async (event, name, data) => {
     return { state: snapshot() };
   } catch (error) { return { error: error.message, state: snapshot() }; }
 });
+ipcMain.on('quality', event => { event.returnValue = settings?.quality || ''; });
 ipcMain.handle('detect', event => (fromUi(event) ? detectProfiles() : []));
 ipcMain.on('layout', (event, panes) => { if (fromUi(event)) applyLayout(panes); });
 

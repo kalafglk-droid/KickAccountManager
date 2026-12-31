@@ -1,5 +1,9 @@
 # 0.6.1
 - Update button in the side menu.
+- One quality setting for all streams; mute all; turn an account off without removing it.
+- Add several channels at once, to one account or all; tabs are named after their channel.
+- Points page; schedule table per tab (waits while you are typing).
+- The last page and layout are restored on start.
 
 # 0.6.0
 - Fixed: a second tab covering another account.

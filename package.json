@@ -5,7 +5,7 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js",
+    "check": "node --check src/view-preload.js && node --check src/main.js && node --check src/preload.js && node --check src/renderer.js",
     "verify": "npm run check",
     "dist": "electron-builder --win nsis portable --publish never"
   },

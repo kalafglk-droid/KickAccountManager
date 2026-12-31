@@ -56,6 +56,8 @@ main{flex:1;min-width:0;display:flex;flex-direction:column}
 .muted{color:var(--muted)}.error{color:var(--red)}
 .about{line-height:1.9;color:var(--muted)}.about h3{color:var(--text);font-size:13px;margin:12px 0 2px}
 
+select.quality{width:auto;padding:4px 8px}button.off{color:var(--muted);border-style:dashed}
+input.mins{width:80px}.schedule .name{width:150px}.schedule .status{width:100%}.actions .grow{flex:1;align-self:center}
 #modal{position:fixed;inset:0;z-index:5;background:#000a;display:grid;place-items:center}
 .box{width:min(430px,92vw);max-height:86vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:10px}
 .box h2{margin:0;font-size:15px}.box label{display:grid;gap:4px;font-size:11px;color:var(--muted)}
