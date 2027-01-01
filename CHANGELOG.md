@@ -1,5 +1,7 @@
-# 0.7.1
+# 0.7.2
 - Updates download by themselves; one button installs them silently and reopens the app.
+
+# 0.7.1
 - Alert when an account is signed out.
 - Less clutter: no repeated tab list; accounts, log and about are under Settings.
 
