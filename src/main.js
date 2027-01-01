@@ -551,7 +551,7 @@ function lighten(accountId) {
 
 /* ---------- error pages ---------- */
 const NOT_FOUND = `!document.querySelector('video') && (/\\b404\\b/.test(document.title) ||
-  [...document.querySelectorAll('h1, h2, h3, p, span, div')].some(el => !el.children.length && el.textContent.trim() === '404'))`;
+  [...document.querySelectorAll('h1, h2, h3, p, span, div')].some(el => !el.children.length && el.textContent.trim() === '404' || /^Oops, something went wrong/i.test(el.textContent.trim())))`;
 const repaired = new Map(); // account id -> times its cache was cleared in the last hour
 async function clearCache(account) {
   const ses = session.fromPartition(partitionFor(account.id));

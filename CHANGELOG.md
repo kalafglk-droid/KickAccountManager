@@ -1,3 +1,6 @@
+# 0.7.5
+- Detect Kick's drawn 404 page ("Oops, something went wrong").
+
 # 0.7.4
 - Points: exact balance when Kick provides it; a passing 0 is no longer counted as a gain. Earned totals restart.
 - Points per hour with the picture shown and hidden.
