@@ -139,7 +139,7 @@ function normalizeSettings(input = {}) {
       if (!schedule.channel) schedule.channel = channelOf(url);
       // Automatic names follow the channel; only a name the user typed stays.
       const custom = t.custom ?? !['', 'kick', 'kick.com', 'www.kick.com', channelOf(url)].includes(String(t.label || '').toLowerCase());
-      return { id: String(t.id || `tab-${j + 1}`), label: custom ? String(t.label) : channelOf(url) || 'Kick', custom: Boolean(custom), auto: Boolean(t.auto), url, schedule };
+      return { id: String(t.id || `tab-${j + 1}`), label: custom ? String(t.label) : channelOf(url) || 'Kick', custom: Boolean(custom), url, schedule };
     })
   }));
   return {
@@ -457,18 +457,17 @@ async function isLive(channel) {
       .catch(() => null)`, true);
   } catch { return null; }
 }
-// Only tabs the alert opened itself are closed; tabs the user added stay.
-function closeAuto(channel) {
+function closeChannel(channel) {
   let closed = 0;
   for (const account of settings.accounts) {
-    for (const tab of account.tabs.filter(t => t.auto && channelOf(t.url) === channel)) {
+    for (const tab of account.tabs.filter(t => channelOf(t.url) === channel)) {
       if (tab.schedule.enabled) settings.parked[`${account.id}|${channel}`] = tab.schedule;
       account.tabs = account.tabs.filter(t => t !== tab);
       closed += 1;
     }
     if (!account.tabs.length) account.tabs.push({ id: 'kick-home', label: 'Kick', custom: false, url: HOME_URL, schedule: normalizeSchedule() });
   }
-  if (closed) { log('info', `انتهى بث ${channel}، أُغلقت تبويباته.`); syncViews(); }
+  if (closed) { log('info', `${channel} ما فيه بث، أُغلقت تبويباته.`); syncViews(); persist(); }
 }
 let checkingLive = false;
 async function checkLive() {
@@ -479,22 +478,21 @@ async function checkLive() {
       const live = await isLive(channel);
       const item = settings.watch.find(w => w.channel === channel);
       if (!item || live === null) continue;
-      if (live === item.live) { item.misses = 0; continue; }
       // Two offline answers in a row, so one bad reply does not close tabs.
-      if (!live && item.live && (item.misses = (item.misses || 0) + 1) < 2) continue;
-      const ended = item.live && !live;
+      item.misses = live ? 0 : (item.misses || 0) + 1;
+      if (!live && item.misses < 2) continue;
+      const changed = live !== item.live;
       item.live = live;
-      if (ended) closeAuto(channel);
-      if (live) {
+      if (changed && live) {
         log('info', `${channel} فتح بث.`);
         if (Notification.isSupported()) new Notification({ title: 'Kick Account Manager', body: `${channel} فتح بث 🔴` }).show();
-        if (item.autoOpen) {
-          actions.addChannels({ everyone: true, channels: channel, auto: true });
-          syncViews();
-        }
       }
-      persist();
-      pushState();
+      // A managed channel is kept open while live and closed while offline, however it was opened.
+      if (item.autoOpen) {
+        if (live) { actions.addChannels({ everyone: true, channels: channel }); syncViews(); }
+        else closeChannel(channel);
+      }
+      if (changed) { persist(); pushState(); }
     }
   } finally { checkingLive = false; }
 }
@@ -683,7 +681,7 @@ const actions = {
     if (i < 0 || j < 0 || j >= settings.accounts.length) return;
     [settings.accounts[i], settings.accounts[j]] = [settings.accounts[j], settings.accounts[i]];
   },
-  addChannels({ accountId, everyone, channels, label, auto }) {
+  addChannels({ accountId, everyone, channels, label }) {
     const urls = [...new Set(String(channels || '').split(/[\s,،]+/).filter(Boolean).map(kickUrl))].filter(channelOf);
     if (!urls.length) throw new Error('bad-url');
     const targets = everyone ? settings.accounts.filter(a => a.enabled) : [findAccount(accountId)].filter(Boolean);
@@ -696,7 +694,7 @@ const actions = {
         const schedule = normalizeSchedule(saved || { channel });
         if (saved) schedule.nextRunAt = Date.now() + 60000;
         delete settings.parked[`${account.id}|${channel}`];
-        const tab = { id: newId('tab'), label: name || channel, custom: Boolean(name), auto: Boolean(auto), url, schedule };
+        const tab = { id: newId('tab'), label: name || channel, custom: Boolean(name), url, schedule };
         // An untouched home tab is replaced instead of being left beside the channel.
         const [first] = account.tabs;
         if (account.tabs.length === 1 && !channelOf(first.url) && !first.schedule.enabled) {

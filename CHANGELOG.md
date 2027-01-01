@@ -1,3 +1,6 @@
+# 0.7.3
+- Watched channels are fully managed: kept open while live, closed while offline, even if opened by hand.
+
 # 0.7.2
 - Updates download by themselves; one button installs them silently and reopens the app.
 
