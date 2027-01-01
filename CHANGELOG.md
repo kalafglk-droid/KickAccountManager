@@ -1,3 +1,7 @@
+# 0.7.6
+- Pages are no longer monitored through the debugger, and ad blocking is off by default (suspected of blank pages).
+- The log says why a page is stuck loading, failing or reloading.
+
 # 0.7.5
 - Detect Kick's drawn 404 page ("Oops, something went wrong").
 

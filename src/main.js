@@ -160,7 +160,7 @@ function normalizeSettings(input = {}) {
     stats: { ...input.stats },   // day -> "account|channel" -> { earned, seconds }
     parked: { ...input.parked }, // schedules of tabs that were closed when a stream ended
     onlyLive: input.onlyLive !== false,
-    lightPages: input.lightPages !== false,
+    blockAds: input.blockAds === true,
     pointsVersion: Number(input.pointsVersion) || 0,
     watch: (Array.isArray(input.watch) ? input.watch : []).map(w => ({
       channel: String(w.channel), autoOpen: w.autoOpen !== false, live: typeof w.live === 'boolean' ? w.live : null
@@ -265,7 +265,7 @@ function findTab(accountId, tabId) {
 function createView(account, tab) {
   const key = viewKey(account.id, tab.id);
   if (views.has(key)) return;
-  lighten(account.id);
+  watchTraffic(account.id);
   const view = new WebContentsView({
     webPreferences: {
       partition: partitionFor(account.id),
@@ -280,7 +280,6 @@ function createView(account, tab) {
   views.set(key, { view, accountId: account.id, tabId: tab.id });
   win.contentView.addChildView(view);
   wc.setAudioMuted(account.muted);
-  observe(wc, account.id);
 
   wc.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) wc.loadURL(url).catch(() => {});
@@ -296,8 +295,8 @@ function createView(account, tab) {
     pushState();
   };
   const restartTimer = () => { since.set(key, Date.now()); pushState(); };
-  wc.on('did-navigate', (_e, url) => { remember(url); restartTimer(); fitPage(views.get(key)); });
-  wc.on('dom-ready', () => { fitPage(views.get(key)); observe(wc, account.id); askFailures.delete(key); });
+  wc.on('did-navigate', (_e, url, code) => { countVisit(key, account.id, url, code); remember(url); restartTimer(); fitPage(views.get(key)); });
+  wc.on('dom-ready', () => { fitPage(views.get(key)); askFailures.delete(key); });
   wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
     if (!isMainFrame) return;
     const before = channelOf(findAccount(account.id)?.tabs.find(t => t.id === tab.id)?.url);
@@ -496,57 +495,67 @@ async function readPoints(key, wc, account) {
   takePoints(account, channel, full != null ? { exact: full } : { text: seen.text });
 }
 
-/* ---------- what Kick's pages receive ---------- */
-const reported = new Map(); // "account|status path" -> last time written to the log
-function observe(wc, accountId) {
-  const dbg = wc.debugger;
-  try {
-    if (!dbg.isAttached()) dbg.attach('1.3');
-    dbg.sendCommand('Network.enable', { maxTotalBufferSize: 2000000, maxResourceBufferSize: 200000 }).catch(() => {});
-  } catch {}
-  if (wc.observed) return;
-  wc.observed = true;
-  const wanted = new Map(); // requestId -> channel
-  dbg.on('message', (_e, method, p) => {
-    if (method === 'Network.loadingFinished' && wanted.has(p.requestId)) {
-      const channel = wanted.get(p.requestId);
-      wanted.delete(p.requestId);
-      dbg.sendCommand('Network.getResponseBody', { requestId: p.requestId }).then(({ body }) => {
-        const exact = JSON.parse(body)?.data?.points;
-        const account = findAccount(accountId);
-        if (account && Number.isFinite(exact)) takePoints(account, channel, { exact });
-      }).catch(() => {});
-    }
-    if (method !== 'Network.responseReceived') return;
-    let url;
-    try { url = new URL(p.response.url); } catch { return; }
-    if (!/(^|\.)kick\.com$/.test(url.hostname)) return;
-    const points_ = /^\/api\/v2\/channels\/([^/]+)\/points$/.exec(url.pathname);
-    if (points_) { if (p.response.status === 200) wanted.set(p.requestId, decodeURIComponent(points_[1]).toLowerCase()); return; }
-    // Failed pages and requests are written down (address only, no parameters) so errors can be traced.
-    if (p.response.status < 400 || !(p.type === 'Document' || url.pathname.startsWith('/api/'))) return;
-    const what = `${p.response.status} ${url.hostname}${url.pathname.slice(0, 80)}`;
-    const id = `${accountId}|${what}`;
-    if (Date.now() - (reported.get(id) || 0) < 600000) return;
-    reported.set(id, Date.now());
-    log('error', `${findAccount(accountId)?.label}: خطأ ${what}`);
-  });
-}
-
-/* ---------- lighter pages ---------- */
-// Third-party ad and tracking hosts. Nothing of Kick's own, its video or its sign-in is listed.
+/* ---------- page traffic ---------- */
+// Third-party ad and tracking hosts, blocked only when the user turns the option on.
 const TRACKERS = /(^|\.)(google-analytics\.com|googletagmanager\.com|doubleclick\.net|googlesyndication\.com|googleadservices\.com|connect\.facebook\.net|hotjar\.com|clarity\.ms|analytics\.tiktok\.com|ads-twitter\.com|browser-intake-datadoghq\.com|ingest\.sentry\.io|ingest\.us\.sentry\.io)$/;
-const prepared = new Set();
-function lighten(accountId) {
-  const partition = partitionFor(accountId);
-  if (prepared.has(partition)) return;
-  prepared.add(partition);
-  session.fromPartition(partition).webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, done) => {
+const prepared = new Map(); // account id -> { pending: request id -> { address, at } }
+const reported = new Map(); // "account|what" -> last time written to the log
+function report(accountId, what) {
+  const id = `${accountId}|${what}`;
+  if (Date.now() - (reported.get(id) || 0) < 600000) return;
+  reported.set(id, Date.now());
+  log('error', `${findAccount(accountId)?.label}: ${what}`);
+}
+// Host and path only: parameters can carry sign-in tokens.
+function address(url) {
+  try { const u = new URL(url); return `${u.hostname}${u.pathname.slice(0, 60)}`; } catch { return ''; }
+}
+const ofKick = url => /^https:\/\/([a-z0-9-]+\.)*kick\.com\//i.test(url);
+function setBlocking(accountId) {
+  const filter = { urls: ['http://*/*', 'https://*/*'] };
+  const { webRequest } = session.fromPartition(partitionFor(accountId));
+  if (!settings.blockAds) return webRequest.onBeforeRequest(null);
+  webRequest.onBeforeRequest(filter, (details, done) => {
     let host = '';
     try { host = new URL(details.url).hostname; } catch {}
     const unseen = details.resourceType === 'image' && /(^|\.)kick\.com$/.test(host) && findAccount(accountId)?.hidden;
-    done({ cancel: Boolean(settings.lightPages && (TRACKERS.test(host) || unseen)) });
+    done({ cancel: TRACKERS.test(host) || Boolean(unseen) });
   });
+}
+// Watches without touching: failures are written down so a page that will not load can be explained.
+function watchTraffic(accountId) {
+  if (prepared.has(accountId)) return;
+  const pending = new Map();
+  prepared.set(accountId, { pending });
+  const { webRequest } = session.fromPartition(partitionFor(accountId));
+  webRequest.onSendHeaders(d => { if (d.resourceType !== 'webSocket') pending.set(d.id, { url: address(d.url), at: Date.now() }); });
+  webRequest.onCompleted(d => {
+    pending.delete(d.id);
+    if (d.statusCode >= 400 && ofKick(d.url) && (['mainFrame', 'stylesheet', 'script'].includes(d.resourceType) || /\/api\//.test(d.url)) && !/\/points$|\/replay\//.test(address(d.url))) report(accountId, `خطأ ${d.statusCode} ${address(d.url)}`);
+  });
+  webRequest.onErrorOccurred(d => {
+    pending.delete(d.id);
+    if (d.error !== 'net::ERR_ABORTED' && d.error !== 'net::ERR_BLOCKED_BY_CLIENT' && (ofKick(d.url) || d.resourceType === 'mainFrame')) report(accountId, `${d.error} ${address(d.url)}`);
+  });
+  setBlocking(accountId);
+}
+// A page that stays loading, or keeps reloading itself, gets one line saying where it is stuck.
+const loadingSince = new Map();
+const visits = new Map();
+function checkStuck() {
+  for (const [key, { view, accountId }] of views) {
+    const wc = view.webContents;
+    if (wc.isDestroyed() || !wc.isLoading()) { loadingSince.delete(key); continue; }
+    if (!loadingSince.has(key)) loadingSince.set(key, Date.now());
+    if (Date.now() - loadingSince.get(key) < 45000) continue;
+    const waiting = [...(prepared.get(accountId)?.pending.values() || [])].filter(p => Date.now() - p.at > 20000).slice(0, 3).map(p => p.url);
+    report(accountId, `الصفحة عالقة بالتحميل${waiting.length ? `، تنتظر: ${waiting.join(' , ')}` : ''}`);
+  }
+}
+function countVisit(key, accountId, url, code) {
+  const recent = [...(visits.get(key) || []).filter(t => Date.now() - t < 60000), Date.now()];
+  visits.set(key, recent);
+  if (recent.length >= 5) report(accountId, `الصفحة تعيد التحميل باستمرار (رمز ${code}) ${address(url)}`);
 }
 
 /* ---------- error pages ---------- */
@@ -679,6 +688,7 @@ async function sendChat(account, tab, message, channel) {
   };
   dbg.on('message', watch);
   try {
+    await dbg.sendCommand('Network.enable');
     await dbg.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
     await dbg.sendCommand('Input.insertText', { text: message });
     const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
@@ -704,7 +714,7 @@ async function sendChat(account, tab, message, channel) {
     return after.count > before.count ? 'تم الإرسال' : 'أُرسلت (بدون تأكيد من Kick)';
   } finally {
     dbg.removeListener('message', watch);
-    dbg.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: false }).catch(() => {});
+    try { dbg.detach(); } catch {}
     wc.executeJavaScript('document.activeElement?.blur()').catch(() => {});
   }
 }
@@ -983,12 +993,15 @@ const actions = {
   },
   setSettings(patch) {
     if ('schedulesEnabled' in patch) setSchedules(Boolean(patch.schedulesEnabled));
-    const allowed = ['language', 'theme', 'minimizeToTray', 'startWithWindows', 'autoRepair', 'onlyLive', 'lightPages'];
+    const allowed = ['language', 'theme', 'minimizeToTray', 'startWithWindows', 'autoRepair', 'onlyLive', 'blockAds'];
     const next = { ...settings };
     for (const k of allowed) if (k in patch) next[k] = patch[k];
-    const relight = 'lightPages' in patch && Boolean(patch.lightPages) !== settings.lightPages;
+    const relight = 'blockAds' in patch && Boolean(patch.blockAds) !== settings.blockAds;
     settings = normalizeSettings(next);
-    if (relight) for (const { view } of views.values()) view.webContents.reload();
+    if (relight) {
+      for (const id of prepared.keys()) setBlocking(id);
+      for (const { view } of views.values()) view.webContents.reload();
+    }
     applyLoginItem();
     buildTray();
   },
@@ -1061,6 +1074,7 @@ if (!app.requestSingleInstanceLock()) {
     applyLoginItem();
     powerSaveBlocker.start('prevent-app-suspension');
     setInterval(() => schedulerTick().catch(e => fail(e.message)), 2500);
+    setInterval(checkStuck, 15000);
     setInterval(() => watchStreams().catch(e => console.error(e.message)), 20000);
     setInterval(() => checkLive().catch(e => console.error(e.message)), 60000);
     setTimeout(() => checkLive().catch(e => console.error(e.message)), 20000);
