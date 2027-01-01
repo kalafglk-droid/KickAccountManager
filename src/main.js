@@ -489,7 +489,9 @@ async function checkLive() {
       }
       // A managed channel is kept open while live and closed while offline, however it was opened.
       if (item.autoOpen) {
-        if (live) { actions.addChannels({ everyone: true, channels: channel }); syncViews(); }
+        const count = () => settings.accounts.reduce((n, x) => n + x.tabs.length, 0);
+        const before = count();
+        if (live) { actions.addChannels({ everyone: true, channels: channel }); syncViews(); if (count() !== before) { persist(); pushState(); } }
         else closeChannel(channel);
       }
       if (changed) { persist(); pushState(); }
