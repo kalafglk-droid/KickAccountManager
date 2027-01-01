@@ -9,7 +9,7 @@ const TEXT = {
     enabled: 'مفعّل', disabled: 'معطّل', up: 'أعلى', down: 'أسفل', confirmAccount: 'إزالة الحساب من التطبيق؟ ملف Chrome الأصلي لا يُحذف.', confirmTab: 'إغلاق هذا التبويب؟',
     account: 'الحساب', channel: 'القناة / التبويب', message: 'الرسالة', every: 'التكرار (دقيقة)', first: 'أول إرسال (اختياري)', scheduleOn: 'تفعيل الجدولة', sendNow: 'إرسال الآن', confirmSend: 'إرسال هذه الرسالة الآن؟', sent: 'تم الإرسال', saved: 'تم الحفظ', scheduled: 'الجداول المفعّلة', none: 'لا يوجد', next: 'القادم', clear: 'مسح',
     language: 'اللغة', theme: 'المظهر', dark: 'داكن', light: 'فاتح', tray: 'التصغير بجانب الساعة عند الإغلاق', startup: 'التشغيل مع Windows', schedules: 'تشغيل الجدولة', repair: 'إصلاح البث المتوقف تلقائياً', emergency: 'إيقاف طارئ',
-    updates: 'التحديثات', check: 'التحقق من التحديثات', checking: 'جارٍ التحقق…', latest: 'لديك أحدث إصدار', available: 'يتوفر الإصدار', download: 'تنزيل', downloading: 'جارٍ التنزيل', install: 'إعادة التشغيل والتثبيت', updateError: 'تعذر التحقق من التحديثات (التفاصيل في السجل).',
+    updates: 'التحديثات', check: 'التحقق من التحديثات', checking: 'جارٍ التحقق…', latest: 'لديك أحدث إصدار', available: 'يتوفر الإصدار', download: 'تنزيل', downloading: 'جارٍ التنزيل', install: 'إعادة التشغيل والتثبيت', updateNow: 'تحديث الآن', updateError: 'تعذر التحقق من التحديثات (التفاصيل في السجل).',
     loading: 'جارٍ التحميل…', error: 'تعذر تحميل الصفحة', ready: '', live: 'مباشر', stalled: 'متوقف',
     errors: { 'bad-url': 'اكتب اسم قناة أو رابط kick.com فقط.', 'empty-message': 'اكتب الرسالة أولاً.', 'no-channel': 'هذا التبويب ليس على قناة. افتح قناة أولاً.', 'setup-only': 'التحديث يعمل في النسخة المثبتة بملف Setup فقط.', busy: 'يوجد إرسال جارٍ.' }
   },
@@ -21,7 +21,7 @@ const TEXT = {
     enabled: 'Enabled', disabled: 'Disabled', up: 'Up', down: 'Down', confirmAccount: 'Remove this account from the app? The Chrome profile is not deleted.', confirmTab: 'Close this tab?',
     account: 'Account', channel: 'Channel / tab', message: 'Message', every: 'Repeat (minutes)', first: 'First send (optional)', scheduleOn: 'Enable schedule', sendNow: 'Send now', confirmSend: 'Send this message now?', sent: 'Sent', saved: 'Saved', scheduled: 'Active schedules', none: 'None', next: 'Next', clear: 'Clear',
     language: 'Language', theme: 'Theme', dark: 'Dark', light: 'Light', tray: 'Keep in the tray when closed', startup: 'Start with Windows', schedules: 'Run schedules', repair: 'Repair stalled streams automatically', emergency: 'Emergency stop',
-    updates: 'Updates', check: 'Check for updates', checking: 'Checking…', latest: 'You have the latest version', available: 'Version available:', download: 'Download', downloading: 'Downloading', install: 'Restart and install', updateError: 'Could not check for updates (see the log).',
+    updates: 'Updates', check: 'Check for updates', checking: 'Checking…', latest: 'You have the latest version', available: 'Version available:', download: 'Download', downloading: 'Downloading', install: 'Restart and install', updateNow: 'Update now', updateError: 'Could not check for updates (see the log).',
     loading: 'Loading…', error: 'Page failed to load', ready: '', live: 'Live', stalled: 'Stalled',
     errors: { 'bad-url': 'Enter a channel name or a kick.com link.', 'empty-message': 'Write a message first.', 'no-channel': 'This tab is not on a channel.', 'setup-only': 'Updates work only in the Setup.exe install.', busy: 'A send is already running.' }
   }
@@ -374,7 +374,6 @@ function settingsPage() {
   h('div', { class: 'panel' }, h('h2', {}, `${t('updates')} · ${state.version}`),
     h('div', { class: 'row' }, h('span', { class: 'grow' }, text),
       btn(t('check'), () => act('checkUpdate')),
-      u.state === 'available' && btn(t('download'), () => act('downloadUpdate'), 'primary'),
       u.state === 'downloaded' && btn(t('install'), () => act('installUpdate'), 'primary'))),
   h('div', { class: 'panel actions' }, btn([icon('log'), t('log')], () => go('log')), btn([icon('info'), t('about')], () => go('about')))];
 }
@@ -456,6 +455,7 @@ function toolbar(active) {
   const silent = active.length && active.every(a => a.muted);
   return [
     ...live,
+    ...(state.update.state === 'downloaded' ? [btn([icon('update'), `${t('updateNow')} ${state.update.version}`], () => act('installUpdate'), 'primary')] : []),
     ...cfg().accounts.filter(a => !a.enabled).map(a => btn(`⏻ ${a.label}`, () => act('updateAccount', { accountId: a.id, enabled: true }), 'off', t('power'))),
     quality,
     btn([icon(silent ? 'muted' : 'sound'), silent ? t('unmuteAll') : t('muteAll')], () => act('muteAll', { muted: !silent })),

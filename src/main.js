@@ -604,8 +604,9 @@ function detectProfiles() {
 /* ---------- updates ---------- */
 function setUpdate(next) { update = next; pushState(); }
 function initUpdater() {
-  autoUpdater.autoDownload = false;
-  autoUpdater.autoInstallOnAppQuit = false;
+  // Updates download by themselves; one click (or the next exit) installs them silently.
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on('update-available', i => setUpdate({ state: 'available', version: i.version }));
   autoUpdater.on('update-not-available', () => setUpdate({ state: 'latest' }));
   autoUpdater.on('download-progress', p => setUpdate({ state: 'downloading', percent: Math.round(p.percent), version: update.version }));
@@ -803,7 +804,8 @@ const actions = {
     await autoUpdater.checkForUpdates();
   },
   async downloadUpdate() { await autoUpdater.downloadUpdate(); },
-  installUpdate() { if (update.state === 'downloaded') { quitting = true; writeNow(); autoUpdater.quitAndInstall(); } }
+  // silent install, then reopen: no setup wizard
+  installUpdate() { if (update.state === 'downloaded') { quitting = true; writeNow(); autoUpdater.quitAndInstall(true, true); } }
 };
 
 function fromUi(event) { return win && event.sender === win.webContents; }
@@ -849,6 +851,11 @@ if (!app.requestSingleInstanceLock()) {
     initUpdater();
     createWindow();
     buildTray();
+    if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE) {
+      const look = () => { if (!['downloading', 'downloaded'].includes(update.state)) autoUpdater.checkForUpdates().catch(() => {}); };
+      setTimeout(look, 15000);
+      setInterval(look, 4 * 3600000);
+    }
     applyLoginItem();
     powerSaveBlocker.start('prevent-app-suspension');
     setInterval(() => schedulerTick().catch(e => fail(e.message)), 2500);
