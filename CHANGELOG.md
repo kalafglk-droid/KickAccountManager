@@ -1,3 +1,9 @@
+# 0.7.0
+- Fixed: enlarging an account made the other pages re-lay out and stutter.
+- New design.
+- Tabs opened by an alert close when the stream ends; scheduled messages only while live.
+- Points: today, week, month, watch time.
+
 # 0.6.2
 - Timer on every tab.
 - Live alerts per channel, with optional automatic opening for all accounts.

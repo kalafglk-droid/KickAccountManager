@@ -2,7 +2,7 @@
 
 const TEXT = {
   ar: {
-    points: 'النقاط', quality: 'الجودة', auto: 'تلقائي', muteAll: 'كتم الكل', unmuteAll: 'تشغيل الصوت', forAll: '+ قناة للكل', power: 'تشغيل / إطفاء', off: 'مطفي', channelsMany: 'أسماء القنوات أو روابطها (أكثر من واحدة: سطر أو مسافة)', everyone: 'أضفها لكل الحسابات', refresh: 'تحديث', updated: 'آخر قراءة', pointsNote: 'تُقرأ من صفحة القناة كل 20 ثانية، وتحتاج تسجيل الدخول وظهور المحادثة.', saveAll: 'حفظ الجدولة', hint: 'علّم التبويبات التي تريد الإرسال فيها.', alerts: 'تنبيه البث', watchName: 'اسم القناة', autoOpen: 'افتحها عند الكل', checkNow: 'فحص الآن', liveNow: 'مباشر', offline: 'طافي', unknown: 'غير معروف', openFor: 'شغال منذ', alertsNote: 'يفحص كل دقيقة. عند فتح البث يصلك تنبيه.', dashboard: 'كل الحسابات', accounts: 'الحسابات', channels: 'القنوات', messages: 'الرسائل والجدولة', log: 'السجل', settings: 'الإعدادات', about: 'حول',
+    points: 'النقاط', quality: 'الجودة', auto: 'تلقائي', muteAll: 'كتم الكل', unmuteAll: 'تشغيل الصوت', forAll: '+ قناة للكل', power: 'تشغيل / إطفاء', off: 'مطفي', channelsMany: 'أسماء القنوات أو روابطها (أكثر من واحدة: سطر أو مسافة)', everyone: 'أضفها لكل الحسابات', refresh: 'تحديث', updated: 'آخر قراءة', pointsNote: 'تُقرأ من صفحة القناة كل 20 ثانية، وتحتاج تسجيل الدخول وظهور المحادثة.', saveAll: 'حفظ الجدولة', hint: 'علّم التبويبات التي تريد الإرسال فيها.', alerts: 'تنبيه البث', watchName: 'اسم القناة', autoOpen: 'افتحها عند الكل', checkNow: 'فحص الآن', liveNow: 'مباشر', offline: 'طافي', unknown: 'غير معروف', openFor: 'شغال منذ', alertsNote: 'يفحص كل دقيقة. عند فتح البث يصلك تنبيه.', onlyLive: 'إرسال المجدول وقت البث فقط', today: 'اليوم', week: 'آخر 7 أيام', month: 'آخر 30 يوم', earned: 'جمعت', watched: 'ساعات المشاهدة', balance: 'الرصيد', hoursShort: 'س', minutesShort: 'د', daily: 'النقاط المجموعة خلال 7 أيام', statsNote: 'يبدأ الحساب من الآن. الرصيد المعروض مقرّب (2.4K) فالمجموع تقريبي.', alertsNote2: '', dashboard: 'كل الحسابات', accounts: 'الحسابات', channels: 'القنوات', messages: 'الرسائل والجدولة', log: 'السجل', settings: 'الإعدادات', about: 'حول',
     addAccount: '+ حساب', addTab: '+ تبويب', tabs: 'تبويبات', mute: 'كتم', reload: 'تحديث', edit: 'تعديل', close: 'إغلاق', remove: 'إزالة', save: 'حفظ', cancel: 'إلغاء', add: 'إضافة',
     empty: 'أضف حساباتك للبدء', choose: 'اختيار الحسابات', noProfiles: 'لم يُعثر على ملفات Chrome جديدة.', manual: 'أو أضف حساباً باسم', loginOnce: 'سجّل الدخول إلى Kick مرة واحدة داخل كل حساب.',
     channelOrUrl: 'اسم القناة أو رابط Kick', tabName: 'اسم التبويب (اختياري)', newTab: 'تبويب جديد', editTab: 'تعديل التبويب', editAccount: 'تعديل الحساب', name: 'الاسم',
@@ -14,7 +14,7 @@ const TEXT = {
     errors: { 'bad-url': 'اكتب اسم قناة أو رابط kick.com فقط.', 'empty-message': 'اكتب الرسالة أولاً.', 'no-channel': 'هذا التبويب ليس على قناة. افتح قناة أولاً.', 'setup-only': 'التحديث يعمل في النسخة المثبتة بملف Setup فقط.', busy: 'يوجد إرسال جارٍ.' }
   },
   en: {
-    points: 'Points', quality: 'Quality', auto: 'Auto', muteAll: 'Mute all', unmuteAll: 'Unmute all', forAll: '+ Channel for all', power: 'Turn on / off', off: 'Off', channelsMany: 'Channel names or links (several: new line or space)', everyone: 'Add to every account', refresh: 'Refresh', updated: 'Last read', pointsNote: 'Read from the channel page every 20 seconds; needs sign-in and a visible chat.', saveAll: 'Save schedules', hint: 'Tick the tabs that should send.', alerts: 'Live alerts', watchName: 'Channel name', autoOpen: 'Open for all accounts', checkNow: 'Check now', liveNow: 'Live', offline: 'Offline', unknown: 'Unknown', openFor: 'Running for', alertsNote: 'Checked every minute. You are notified when a stream starts.', dashboard: 'All accounts', accounts: 'Accounts', channels: 'Channels', messages: 'Messages & schedule', log: 'Log', settings: 'Settings', about: 'About',
+    points: 'Points', quality: 'Quality', auto: 'Auto', muteAll: 'Mute all', unmuteAll: 'Unmute all', forAll: '+ Channel for all', power: 'Turn on / off', off: 'Off', channelsMany: 'Channel names or links (several: new line or space)', everyone: 'Add to every account', refresh: 'Refresh', updated: 'Last read', pointsNote: 'Read from the channel page every 20 seconds; needs sign-in and a visible chat.', saveAll: 'Save schedules', hint: 'Tick the tabs that should send.', alerts: 'Live alerts', watchName: 'Channel name', autoOpen: 'Open for all accounts', checkNow: 'Check now', liveNow: 'Live', offline: 'Offline', unknown: 'Unknown', openFor: 'Running for', alertsNote: 'Checked every minute. You are notified when a stream starts.', onlyLive: 'Send scheduled messages only while live', today: 'Today', week: 'Last 7 days', month: 'Last 30 days', earned: 'Earned', watched: 'Watch time', balance: 'Balance', hoursShort: 'h', minutesShort: 'm', daily: 'Points earned over 7 days', statsNote: 'Counting starts now. The shown balance is rounded (2.4K), so totals are approximate.', dashboard: 'All accounts', accounts: 'Accounts', channels: 'Channels', messages: 'Messages & schedule', log: 'Log', settings: 'Settings', about: 'About',
     addAccount: '+ Account', addTab: '+ Tab', tabs: 'tabs', mute: 'Mute', reload: 'Reload', edit: 'Edit', close: 'Close', remove: 'Remove', save: 'Save', cancel: 'Cancel', add: 'Add',
     empty: 'Add your accounts to start', choose: 'Choose accounts', noProfiles: 'No new Chrome profiles found.', manual: 'Or add an account named', loginOnce: 'Sign in to Kick once inside each account.',
     channelOrUrl: 'Channel name or Kick link', tabName: 'Tab name (optional)', newTab: 'New tab', editTab: 'Edit tab', editAccount: 'Edit account', name: 'Name',
@@ -64,6 +64,44 @@ function h(tag, props = {}, ...kids) {
 }
 const btn = (label, onclick, cls = '', title = '') => h('button', { type: 'button', class: cls, title, onclick: e => { e.stopPropagation(); onclick(); } }, label);
 
+const ICONS = {
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  plus: 'M12 5v14M5 12h14',
+  power: 'M12 3v8M7.5 6.5a8 8 0 1 0 9 0',
+  sound: 'M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11',
+  muted: 'M4 9h4l5-4v14l-5-4H4zM17 9.5l5 5M22 9.5l-5 5',
+  expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
+  shrink: 'M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7',
+  reload: 'M20 11a8 8 0 1 0-2 6M20 5v6h-6',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  close: 'M6 6l12 12M18 6L6 18',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+  coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5v9M9 10h4.5a2 2 0 0 1 0 4H9',
+  tv: 'M3 6h18v12H3zM8 21h8',
+  chat: 'M4 5h16v11H9l-5 4z',
+  log: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  gear: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4',
+  info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5h.01',
+  update: 'M12 4v11M7 10l5 5 5-5M5 20h14'
+};
+function icon(name) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'i');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+const ibtn = (name, onclick, cls = '', title = '') => btn(icon(name), onclick, `icon ${cls}`, title);
+const COLORS = ['#53fc18', '#4cc9f0', '#f72585', '#ffb703', '#9b8cff', '#ff7a45', '#2ec4b6', '#e0e0e0'];
+function avatar(account) {
+  const el = h('i', { class: 'avatar' }, account.label.trim().match(/\d+$/)?.[0] || account.label.trim().charAt(0).toUpperCase());
+  el.style.setProperty('--c', COLORS[cfg().accounts.findIndex(a => a.id === account.id) % COLORS.length]);
+  return el;
+}
+
 function toast(message, bad) {
   const el = $('toast');
   el.textContent = message;
@@ -90,7 +128,7 @@ function layout() {
       const c = slot.closest('.account').getBoundingClientRect();
       const x = Math.max(r.left, c.left), y = Math.max(r.top, c.top);
       const width = Math.min(r.right, c.right) - x, height = Math.min(r.bottom, c.bottom) - y;
-      return { key: slot.dataset.key, x: Math.ceil(x), y: Math.ceil(y), width, height, zoom: Math.min(width / 1100, height / 620) };
+      return { key: slot.dataset.key, x: Math.ceil(x), y: Math.ceil(y), width, height };
     });
     window.kam.layout(panes);
   });
@@ -115,9 +153,9 @@ function tabPane(account, tab) {
       h('i', { class: `dot ${status}`, data: { dot: key }, title: t(status) || '' }),
       h('span', { class: 'name', title: tab.url }, tab.label),
       h('span', { class: 'timer', title: t('openFor'), data: { since: key } }, elapsed(state.since[key])),
-      btn('↻', () => act('reloadTab', { accountId: account.id, tabId: tab.id }), 'icon', t('reload')),
-      btn('✎', () => tabModal(account, tab), 'icon', t('edit')),
-      account.tabs.length > 1 && btn('✕', () => { if (confirm(t('confirmTab'))) act('removeTab', { accountId: account.id, tabId: tab.id }); }, 'icon', t('close'))),
+      ibtn('reload', () => act('reloadTab', { accountId: account.id, tabId: tab.id }), '', t('reload')),
+      ibtn('edit', () => tabModal(account, tab), '', t('edit')),
+      account.tabs.length > 1 && ibtn('close', () => { if (confirm(t('confirmTab'))) act('removeTab', { accountId: account.id, tabId: tab.id }); }, 'danger', t('close'))),
     h('div', { class: 'slot', data: { key } }, status === 'error' ? t('error') : t('loading')));
 }
 function accountCard(account) {
@@ -132,13 +170,14 @@ function accountCard(account) {
   const enlarge = () => { if (route === 'dashboard') { big = big === account.id ? null : account.id; render(); } };
   return h('article', { class: `account${route === 'dashboard' && big === account.id ? ' big' : ''}` },
     h('div', { class: 'ahead', onclick: enlarge },
+      avatar(account),
       h('strong', {}, account.label),
       h('small', {}, `${account.tabs.length} ${t('tabs')}`),
       h('span', { class: 'spacer' }),
-      btn('⏻', () => act('updateAccount', { accountId: account.id, enabled: false }), 'icon', t('power')),
-      btn(account.muted ? '🔇' : '🔊', () => act('updateAccount', { accountId: account.id, muted: !account.muted }), 'icon', t('mute')),
+      ibtn('power', () => act('updateAccount', { accountId: account.id, enabled: false }), 'danger', t('power')),
+      ibtn(account.muted ? 'muted' : 'sound', () => act('updateAccount', { accountId: account.id, muted: !account.muted }), '', t('mute')),
       btn(t('addTab'), () => channelModal(account), 'add-tab'),
-      route === 'dashboard' && btn(big === account.id ? '⤡' : '⤢', enlarge, 'icon')),
+      route === 'dashboard' && ibtn(big === account.id ? 'shrink' : 'expand', enlarge)),
     account.tabs.length > 1 && h('div', { class: 'chips' }, account.tabs.map(tab =>
       btn(tab.label, () => { solo.get(account.id) === tab.id ? solo.delete(account.id) : solo.set(account.id, tab.id); render(); },
         `chip${solo.get(account.id) === tab.id ? ' active' : ''}`))),
@@ -164,7 +203,7 @@ function channelModal(account) {
 function board(accounts) {
   if (!accounts.length) {
     if (cfg().accounts.length) return h('div', { class: 'empty' }, t('off'));
-    return h('div', { class: 'empty' }, h('h2', {}, t('empty')), btn(t('choose'), accountModal, 'primary'));
+    return h('div', { class: 'empty' }, h('img', { src: 'icon.png', alt: '' }), h('h2', {}, t('empty')), btn(t('choose'), accountModal, 'primary'));
   }
   if (!accounts.some(a => a.id === big)) big = null;
   const n = accounts.length;
@@ -280,14 +319,43 @@ function refreshStatuses() {
     if (el) el.textContent = scheduleStatus(tab.schedule);
   }
 }
+let period = 7;
+const dayKey = ago => { const d = new Date(Date.now() - ago * 86400000); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+function totals(days, match = () => true) {
+  let earned = 0, seconds = 0;
+  for (let i = 0; i < days; i++) for (const [key, v] of Object.entries(cfg().stats[dayKey(i)] || {})) if (match(key)) { earned += v.earned; seconds += v.seconds; }
+  return { earned, seconds };
+}
+const number = n => Math.round(n).toLocaleString('en-US');
+const duration = s => `${Math.floor(s / 3600)}${t('hoursShort')} ${Math.floor(s / 60) % 60}${t('minutesShort')}`;
 function pointsPage() {
-  const channels = [...new Set(cfg().accounts.flatMap(a => a.tabs.map(x => /kick\.com\/([^/?#]+)/.exec(x.url)?.[1]?.toLowerCase())).filter(Boolean))];
-  return [h('div', { class: 'panel actions' }, h('span', { class: 'muted grow' }, t('pointsNote')), btn(t('refresh'), () => act('refreshPoints'), 'primary')),
-    ...channels.map(channel => h('div', { class: 'panel' }, h('h2', { dir: 'ltr' }, channel), cfg().accounts.map(a => {
-      const p = cfg().points[`${a.id}|${channel}`];
-      return h('div', { class: 'row' }, h('span', { class: 'grow' }, a.label),
-        h('strong', { dir: 'ltr' }, p ? p.value : '—'), h('small', {}, p ? `${t('updated')} ${when(p.at)}` : ''));
-    })))];
+  const channels = [...new Set(cfg().accounts.flatMap(a => a.tabs.map(x => /kick\.com\/([^/?#]+)/.exec(x.url)?.[1]?.toLowerCase())).concat(Object.keys(cfg().points).map(k => k.split('|')[1])).filter(Boolean))];
+  const all = totals(period);
+  const stat = (label, value) => h('div', { class: 'stat' }, h('small', {}, label), h('strong', { dir: 'auto' }, value));
+  const days = [6, 5, 4, 3, 2, 1, 0].map(i => ({ i, earned: totals(i + 1).earned - totals(i).earned }));
+  const top = Math.max(1, ...days.map(d => d.earned));
+  const chart = h('div', { class: 'bars' }, days.map(d => {
+    const bar = h('i', {});
+    bar.style.height = `${Math.max(3, d.earned / top * 100)}%`;
+    return h('div', {}, h('small', {}, d.earned ? number(d.earned) : ''), h('div', {}, bar), h('small', {}, dayKey(d.i).slice(5)));
+  }));
+  return [
+    h('div', { class: 'panel actions' },
+      h('div', { class: 'segmented' }, [[1, 'today'], [7, 'week'], [30, 'month']].map(([n, key]) => btn(t(key), () => { period = n; render(true); }, period === n ? 'active' : ''))),
+      h('span', { class: 'grow' }), btn([icon('reload'), t('refresh')], () => act('refreshPoints'))),
+    h('div', { class: 'stats' }, stat(t('earned'), `+${number(all.earned)}`), stat(t('watched'), duration(all.seconds))),
+    h('div', { class: 'panel' }, h('h2', {}, t('daily')), chart),
+    ...channels.map(channel => h('div', { class: 'panel' }, h('h2', { dir: 'ltr' }, channel),
+      h('div', { class: 'row head' }, h('span', { class: 'grow' }, t('account')), h('span', {}, t('balance')), h('span', {}, t('earned')), h('span', {}, t('watched'))),
+      cfg().accounts.map(a => {
+        const key = `${a.id}|${channel}`;
+        const sum = totals(period, k => k === key);
+        return h('div', { class: 'row points' }, h('span', { class: 'grow who' }, avatar(a), a.label),
+          h('strong', { dir: 'ltr' }, cfg().points[key]?.value || '—'),
+          h('span', { class: 'plus', dir: 'ltr' }, `+${number(sum.earned)}`),
+          h('span', {}, duration(sum.seconds)));
+      }))),
+    h('p', { class: 'muted note' }, `${t('pointsNote')} ${t('statsNote')}`)];
 }
 function logPage() {
   return [h('div', { class: 'panel' }, h('div', { class: 'actions' }, btn(t('clear'), () => act('clearLogs'))),
@@ -306,7 +374,7 @@ function settingsPage() {
   return [h('div', { class: 'panel' },
     choice('language', 'language', [['ar', 'العربية'], ['en', 'English']]),
     choice('theme', 'theme', [['dark', t('dark')], ['light', t('light')]]),
-    toggle('minimizeToTray', 'tray'), toggle('startWithWindows', 'startup'), toggle('schedulesEnabled', 'schedules'), toggle('autoRepair', 'repair'),
+    toggle('onlyLive', 'onlyLive'), toggle('minimizeToTray', 'tray'), toggle('startWithWindows', 'startup'), toggle('schedulesEnabled', 'schedules'), toggle('autoRepair', 'repair'),
     h('div', { class: 'row' }, h('span', { class: 'grow' }), btn(t('emergency'), () => act('emergencyStop'), 'danger'))),
   h('div', { class: 'panel' }, h('h2', {}, `${t('updates')} · ${state.version}`),
     h('div', { class: 'row' }, h('span', { class: 'grow' }, text),
@@ -346,16 +414,19 @@ function render(fresh = false) {
   root.dir = s.language === 'ar' ? 'rtl' : 'ltr';
   root.dataset.theme = s.theme;
   const active = s.accounts.filter(a => a.enabled);
-  const nav = (id, label, extra) => btn([h('span', {}, label), extra ? h('small', {}, String(extra)) : ''], () => go(id), `nav${route === id ? ' active' : ''}`);
+  const nav = (id, label, glyph, extra) => btn([glyph, h('span', {}, label), extra ? h('small', {}, String(extra)) : ''], () => go(id), `nav${route === id ? ' active' : ''}`);
+  const PAGES = { alerts: 'bell', points: 'coin', channels: 'tv', messages: 'chat', log: 'log', settings: 'gear', about: 'info' };
   $('side').replaceChildren(
-    h('div', { class: 'logo' }, h('img', { src: 'icon.png', alt: '' }), 'Account Manager'),
-    nav('dashboard', t('dashboard')),
+    h('div', { class: 'logo' }, h('img', { src: 'icon.png', alt: '' }), h('div', {}, h('b', {}, 'Kick'), h('small', {}, 'Account Manager'))),
+    nav('dashboard', t('dashboard'), icon('grid')),
     h('div', { class: 'nav-title' }, t('accounts')),
-    ...active.map(a => nav(`account:${a.id}`, a.label, a.tabs.length)),
-    btn(t('addAccount'), accountModal, 'nav'),
+    ...active.map(a => nav(`account:${a.id}`, a.label, avatar(a), a.tabs.length)),
+    btn([icon('plus'), h('span', {}, t('addAccount').replace('+ ', ''))], accountModal, 'nav'),
     h('div', { class: 'spacer' }),
-    btn(`⟳ ${t('updates')}${state.update.state === 'available' ? ' ●' : ''}`, () => { go('settings'); $('page').scrollTop = $('page').scrollHeight; act('checkUpdate'); }, 'nav'),
-    ...['alerts', 'points', 'channels', 'messages', 'log', 'settings', 'about'].map(x => nav(x, t(x))));
+    h('div', { class: 'nav-title' }, ''),
+    ...Object.entries(PAGES).map(([id, glyph]) => nav(id, t(id), icon(glyph))),
+    btn([icon('update'), h('span', {}, t('updates')), state.update.state === 'available' ? h('small', {}, '●') : ''], () => { go('settings'); $('page').scrollTop = $('page').scrollHeight; act('checkUpdate'); }, 'nav'),
+    h('div', { class: 'version' }, `v${state.version}`));
 
   const one = route.startsWith('account:') && active.find(a => `account:${a.id}` === route);
   if (route.startsWith('account:') && !one) route = 'dashboard';
@@ -384,12 +455,14 @@ function toolbar(active) {
   const quality = h('select', { class: 'quality', title: t('quality'), onchange: () => act('setQuality', { quality: quality.value }) },
     ['', '160', '360', '480', '720', '1080'].map(q => h('option', { value: q }, `${t('quality')}: ${q ? `${q}p` : t('auto')}`)));
   quality.value = cfg().quality;
+  const live = cfg().watch.filter(w => w.live).map(w => h('span', { class: 'livepill' }, w.channel));
   const silent = active.length && active.every(a => a.muted);
   return [
+    ...live,
     ...cfg().accounts.filter(a => !a.enabled).map(a => btn(`⏻ ${a.label}`, () => act('updateAccount', { accountId: a.id, enabled: true }), 'off', t('power'))),
     quality,
-    btn(silent ? t('unmuteAll') : t('muteAll'), () => act('muteAll', { muted: !silent })),
-    btn(t('forAll'), () => channelModal(null), 'primary')];
+    btn([icon(silent ? 'muted' : 'sound'), silent ? t('unmuteAll') : t('muteAll')], () => act('muteAll', { muted: !silent })),
+    btn([icon('plus'), t('forAll').replace('+ ', '')], () => channelModal(null), 'primary')];
 }
 
 window.kam.onState(next => { const first = !state; state = next; render(first); });

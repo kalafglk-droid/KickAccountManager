@@ -1,6 +1,6 @@
 {
   "name": "kick-account-manager",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "description": "Embedded multi-account Kick dashboard with GitHub differential updates",
   "main": "src/main.js",
   "scripts": {

@@ -11,6 +11,9 @@ const { autoUpdater } = require('electron-updater');
 
 const APP_VERSION = app.getVersion();
 const HOME_URL = 'https://kick.com/';
+// Every page always sees this viewport. Resizing a card only scales the picture, so Kick never
+// re-lays out (and never restarts its player) when an account is enlarged.
+const PAGE = { width: 1280, height: 720 };
 const QUALITIES = ['', '160', '360', '480', '720', '1080'];
 
 // Move Electron app/session/cache/temp data off the system drive before Chromium starts.
@@ -135,7 +138,7 @@ function normalizeSettings(input = {}) {
       if (!schedule.channel) schedule.channel = channelOf(url);
       // Automatic names follow the channel; only a name the user typed stays.
       const custom = t.custom ?? !['', 'kick', 'kick.com', 'www.kick.com', channelOf(url)].includes(String(t.label || '').toLowerCase());
-      return { id: String(t.id || `tab-${j + 1}`), label: custom ? String(t.label) : channelOf(url) || 'Kick', custom: Boolean(custom), url, schedule };
+      return { id: String(t.id || `tab-${j + 1}`), label: custom ? String(t.label) : channelOf(url) || 'Kick', custom: Boolean(custom), auto: Boolean(t.auto), url, schedule };
     })
   }));
   return {
@@ -150,6 +153,9 @@ function normalizeSettings(input = {}) {
     quality: QUALITIES.includes(input.quality) ? input.quality : '',
     ui: { route: 'dashboard', big: null, solo: {}, ...input.ui },
     points: { ...input.points },
+    stats: { ...input.stats },   // day -> "account|channel" -> { earned, seconds }
+    parked: { ...input.parked }, // schedules of tabs that were closed when a stream ended
+    onlyLive: input.onlyLive !== false,
     watch: (Array.isArray(input.watch) ? input.watch : []).map(w => ({
       channel: String(w.channel), autoOpen: w.autoOpen !== false, live: typeof w.live === 'boolean' ? w.live : null
     })),
@@ -231,7 +237,7 @@ function createView(account, tab) {
   });
   const wc = view.webContents;
   view.setVisible(false);
-  view.setBounds({ x: 0, y: 0, width: 1280, height: 720 }); // hidden pages still get a real viewport
+  view.setBounds({ x: 0, y: 0, ...PAGE }); // hidden pages still get a real viewport
   views.set(key, { view, accountId: account.id, tabId: tab.id });
   win.contentView.addChildView(view);
   wc.setAudioMuted(account.muted);
@@ -250,7 +256,8 @@ function createView(account, tab) {
     pushState();
   };
   const restartTimer = () => { since.set(key, Date.now()); pushState(); };
-  wc.on('did-navigate', (_e, url) => { remember(url); restartTimer(); });
+  wc.on('did-navigate', (_e, url) => { remember(url); restartTimer(); fitPage(views.get(key)); });
+  wc.on('dom-ready', () => fitPage(views.get(key)));
   wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
     if (!isMainFrame) return;
     const before = channelOf(findAccount(account.id)?.tabs.find(t => t.id === tab.id)?.url);
@@ -291,14 +298,26 @@ function syncViews() {
   }
   for (const key of [...views.keys()]) if (!wanted.has(key)) closeView(key);
 }
+function fitPage(record) {
+  if (!record || record.view.webContents.isDestroyed()) return;
+  const wc = record.view.webContents;
+  wc.setZoomFactor(1);
+  wc.enableDeviceEmulation({
+    screenPosition: 'desktop', screenSize: PAGE, viewSize: PAGE, viewPosition: { x: 0, y: 0 },
+    deviceScaleFactor: 0, scale: record.scale || 1
+  });
+}
 // panes: the rectangles measured by the dashboard. Everything else is hidden, never destroyed.
 function applyLayout(panes) {
   const byKey = new Map((panes || []).map(p => [p.key, p]));
-  for (const [key, { view }] of views) {
+  for (const [key, record] of views) {
+    const { view } = record;
     const p = byKey.get(key);
     if (!p || p.width < 60 || p.height < 50) { view.setVisible(false); continue; }
-    view.setBounds({ x: Math.round(p.x), y: Math.round(p.y), width: Math.floor(p.width), height: Math.floor(p.height) });
-    view.webContents.setZoomFactor(Math.max(0.3, Math.min(1, p.zoom || 1)));
+    const scale = Math.min(p.width / PAGE.width, p.height / PAGE.height);
+    const width = Math.floor(PAGE.width * scale), height = Math.floor(PAGE.height * scale);
+    view.setBounds({ x: Math.round(p.x + (p.width - width) / 2), y: Math.round(p.y + (p.height - height) / 2), width, height });
+    if (record.scale !== scale) { record.scale = scale; fitPage(record); }
     view.setVisible(true);
   }
 }
@@ -343,6 +362,10 @@ async function watchStreams() {
     // Frames are only compared on screen: Chromium may skip decoding video in hidden views.
     const onScreen = view.getVisible() && win.isVisible() && !win.isMinimized();
     const moving = video.time !== h.time && !(onScreen && video.frames && video.frames === h.frames);
+    // Watch time counts only while the video really advances.
+    const now = Date.now();
+    if (moving && h.at) { today(`${account.id}|${channelOf(wc.getURL())}`).seconds += Math.min(30, Math.round((now - h.at) / 1000)); persist(); }
+    h.at = now;
     h.time = video.time;
     h.frames = video.frames;
     if (moving) { h.stalls = 0; h.notified = false; setStatus(key, 'live'); continue; }
@@ -367,6 +390,16 @@ const POINTS_PROBE = `(() => {
     .sort((a, b) => a.r.left - b.r.left);
   return found.length ? found[0].text : null;
 })()`;
+const toNumber = text => parseFloat(String(text).replace(/,/g, '')) * ({ K: 1e3, M: 1e6 }[String(text).trim().slice(-1).toUpperCase()] || 1);
+const dayKey = (time = Date.now()) => new Date(time - new Date(time).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+function today(key) {
+  const day = dayKey();
+  if (!settings.stats[day]) {
+    settings.stats[day] = {};
+    for (const old of Object.keys(settings.stats)) if (old < dayKey(Date.now() - 62 * 86400000)) delete settings.stats[old];
+  }
+  return (settings.stats[day][key] ||= { earned: 0, seconds: 0 });
+}
 async function readPoints(wc, account) {
   const channel = channelOf(wc.getURL());
   if (!channel) return;
@@ -375,6 +408,8 @@ async function readPoints(wc, account) {
   if (!value) return;
   const key = `${account.id}|${channel}`;
   const changed = settings.points[key]?.value !== value;
+  const gained = toNumber(value) - toNumber(settings.points[key]?.value ?? value);
+  if (gained > 0) today(key).earned += gained; // spending points is not subtracted
   settings.points[key] = { value, at: Date.now() };
   persist();
   if (changed) pushState();
@@ -394,6 +429,19 @@ async function isLive(channel) {
       .catch(() => null)`, true);
   } catch { return null; }
 }
+// Only tabs the alert opened itself are closed; tabs the user added stay.
+function closeAuto(channel) {
+  let closed = 0;
+  for (const account of settings.accounts) {
+    for (const tab of account.tabs.filter(t => t.auto && channelOf(t.url) === channel)) {
+      if (tab.schedule.enabled) settings.parked[`${account.id}|${channel}`] = tab.schedule;
+      account.tabs = account.tabs.filter(t => t !== tab);
+      closed += 1;
+    }
+    if (!account.tabs.length) account.tabs.push({ id: 'kick-home', label: 'Kick', custom: false, url: HOME_URL, schedule: normalizeSchedule() });
+  }
+  if (closed) { log('info', `انتهى بث ${channel}، أُغلقت تبويباته.`); syncViews(); }
+}
 let checkingLive = false;
 async function checkLive() {
   if (checkingLive) return;
@@ -402,13 +450,18 @@ async function checkLive() {
     for (const { channel } of [...settings.watch]) {
       const live = await isLive(channel);
       const item = settings.watch.find(w => w.channel === channel);
-      if (!item || live === null || live === item.live) continue;
+      if (!item || live === null) continue;
+      if (live === item.live) { item.misses = 0; continue; }
+      // Two offline answers in a row, so one bad reply does not close tabs.
+      if (!live && item.live && (item.misses = (item.misses || 0) + 1) < 2) continue;
+      const ended = item.live && !live;
       item.live = live;
+      if (ended) closeAuto(channel);
       if (live) {
         log('info', `${channel} فتح بث.`);
         if (Notification.isSupported()) new Notification({ title: 'Kick Account Manager', body: `${channel} فتح بث 🔴` }).show();
         if (item.autoOpen) {
-          actions.addChannels({ everyone: true, channels: channel });
+          actions.addChannels({ everyone: true, channels: channel, auto: true });
           syncViews();
         }
       }
@@ -468,6 +521,14 @@ async function schedulerTick() {
       if (!s.nextRunAt) { s.nextRunAt = now + s.intervalMinutes * 60000; persist(); continue; }
       if (s.nextRunAt > now) continue;
       schedulerBusy = true;
+      if (settings.onlyLive && await isLive(s.channel) === false) {
+        s.nextRunAt = Date.now() + 5 * 60000;
+        s.lastResult = 'القناة طافية، يرسل لما تفتح';
+        schedulerBusy = false;
+        persist();
+        pushState();
+        continue;
+      }
       // Commit the next run before sending, so a crash can never repeat a message.
       s.nextRunAt = now + s.intervalMinutes * 60000;
       settings.lastSchedulerAttemptAt = now;
@@ -593,7 +654,7 @@ const actions = {
     if (i < 0 || j < 0 || j >= settings.accounts.length) return;
     [settings.accounts[i], settings.accounts[j]] = [settings.accounts[j], settings.accounts[i]];
   },
-  addChannels({ accountId, everyone, channels, label }) {
+  addChannels({ accountId, everyone, channels, label, auto }) {
     const urls = [...new Set(String(channels || '').split(/[\s,،]+/).filter(Boolean).map(kickUrl))].filter(channelOf);
     if (!urls.length) throw new Error('bad-url');
     const targets = everyone ? settings.accounts.filter(a => a.enabled) : [findAccount(accountId)].filter(Boolean);
@@ -602,7 +663,11 @@ const actions = {
         const channel = channelOf(url);
         if (account.tabs.some(t => channelOf(t.url) === channel)) continue;
         const name = urls.length === 1 ? String(label || '').trim().slice(0, 60) : '';
-        const tab = { id: newId('tab'), label: name || channel, custom: Boolean(name), url, schedule: normalizeSchedule({ channel }) };
+        const saved = settings.parked[`${account.id}|${channel}`];
+        const schedule = normalizeSchedule(saved || { channel });
+        if (saved) schedule.nextRunAt = Date.now() + 60000;
+        delete settings.parked[`${account.id}|${channel}`];
+        const tab = { id: newId('tab'), label: name || channel, custom: Boolean(name), auto: Boolean(auto), url, schedule };
         // An untouched home tab is replaced instead of being left beside the channel.
         const [first] = account.tabs;
         if (account.tabs.length === 1 && !channelOf(first.url) && !first.schedule.enabled) {
@@ -695,7 +760,7 @@ const actions = {
   },
   setSettings(patch) {
     if ('schedulesEnabled' in patch) setSchedules(Boolean(patch.schedulesEnabled));
-    const allowed = ['language', 'theme', 'minimizeToTray', 'startWithWindows', 'autoRepair'];
+    const allowed = ['language', 'theme', 'minimizeToTray', 'startWithWindows', 'autoRepair', 'onlyLive'];
     const next = { ...settings };
     for (const k of allowed) if (k in patch) next[k] = patch[k];
     settings = normalizeSettings(next);
@@ -731,7 +796,7 @@ ipcMain.on('layout', (event, panes) => { if (fromUi(event)) applyLayout(panes); 
 function createWindow() {
   win = new BrowserWindow({
     width: 1400, height: 860, minWidth: 1000, minHeight: 640,
-    backgroundColor: '#0b0e10', title: 'Kick Account Manager',
+    backgroundColor: '#08090b', title: 'Kick Account Manager',
     icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
