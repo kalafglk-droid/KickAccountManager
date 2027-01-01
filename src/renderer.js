@@ -2,7 +2,7 @@
 
 const TEXT = {
   ar: {
-    points: 'النقاط', quality: 'الجودة', auto: 'تلقائي', muteAll: 'كتم الكل', unmuteAll: 'تشغيل الصوت', forAll: '+ قناة للكل', power: 'تشغيل / إطفاء', off: 'مطفي', channelsMany: 'أسماء القنوات أو روابطها (أكثر من واحدة: سطر أو مسافة)', everyone: 'أضفها لكل الحسابات', refresh: 'تحديث', updated: 'آخر قراءة', pointsNote: 'تُقرأ من صفحة القناة كل 20 ثانية، وتحتاج تسجيل الدخول وظهور المحادثة.', saveAll: 'حفظ الجدولة', hint: 'علّم التبويبات التي تريد الإرسال فيها.', dashboard: 'كل الحسابات', accounts: 'الحسابات', channels: 'القنوات', messages: 'الرسائل والجدولة', log: 'السجل', settings: 'الإعدادات', about: 'حول',
+    points: 'النقاط', quality: 'الجودة', auto: 'تلقائي', muteAll: 'كتم الكل', unmuteAll: 'تشغيل الصوت', forAll: '+ قناة للكل', power: 'تشغيل / إطفاء', off: 'مطفي', channelsMany: 'أسماء القنوات أو روابطها (أكثر من واحدة: سطر أو مسافة)', everyone: 'أضفها لكل الحسابات', refresh: 'تحديث', updated: 'آخر قراءة', pointsNote: 'تُقرأ من صفحة القناة كل 20 ثانية، وتحتاج تسجيل الدخول وظهور المحادثة.', saveAll: 'حفظ الجدولة', hint: 'علّم التبويبات التي تريد الإرسال فيها.', alerts: 'تنبيه البث', watchName: 'اسم القناة', autoOpen: 'افتحها عند الكل', checkNow: 'فحص الآن', liveNow: 'مباشر', offline: 'طافي', unknown: 'غير معروف', openFor: 'شغال منذ', alertsNote: 'يفحص كل دقيقة. عند فتح البث يصلك تنبيه.', dashboard: 'كل الحسابات', accounts: 'الحسابات', channels: 'القنوات', messages: 'الرسائل والجدولة', log: 'السجل', settings: 'الإعدادات', about: 'حول',
     addAccount: '+ حساب', addTab: '+ تبويب', tabs: 'تبويبات', mute: 'كتم', reload: 'تحديث', edit: 'تعديل', close: 'إغلاق', remove: 'إزالة', save: 'حفظ', cancel: 'إلغاء', add: 'إضافة',
     empty: 'أضف حساباتك للبدء', choose: 'اختيار الحسابات', noProfiles: 'لم يُعثر على ملفات Chrome جديدة.', manual: 'أو أضف حساباً باسم', loginOnce: 'سجّل الدخول إلى Kick مرة واحدة داخل كل حساب.',
     channelOrUrl: 'اسم القناة أو رابط Kick', tabName: 'اسم التبويب (اختياري)', newTab: 'تبويب جديد', editTab: 'تعديل التبويب', editAccount: 'تعديل الحساب', name: 'الاسم',
@@ -14,7 +14,7 @@ const TEXT = {
     errors: { 'bad-url': 'اكتب اسم قناة أو رابط kick.com فقط.', 'empty-message': 'اكتب الرسالة أولاً.', 'no-channel': 'هذا التبويب ليس على قناة. افتح قناة أولاً.', 'setup-only': 'التحديث يعمل في النسخة المثبتة بملف Setup فقط.', busy: 'يوجد إرسال جارٍ.' }
   },
   en: {
-    points: 'Points', quality: 'Quality', auto: 'Auto', muteAll: 'Mute all', unmuteAll: 'Unmute all', forAll: '+ Channel for all', power: 'Turn on / off', off: 'Off', channelsMany: 'Channel names or links (several: new line or space)', everyone: 'Add to every account', refresh: 'Refresh', updated: 'Last read', pointsNote: 'Read from the channel page every 20 seconds; needs sign-in and a visible chat.', saveAll: 'Save schedules', hint: 'Tick the tabs that should send.', dashboard: 'All accounts', accounts: 'Accounts', channels: 'Channels', messages: 'Messages & schedule', log: 'Log', settings: 'Settings', about: 'About',
+    points: 'Points', quality: 'Quality', auto: 'Auto', muteAll: 'Mute all', unmuteAll: 'Unmute all', forAll: '+ Channel for all', power: 'Turn on / off', off: 'Off', channelsMany: 'Channel names or links (several: new line or space)', everyone: 'Add to every account', refresh: 'Refresh', updated: 'Last read', pointsNote: 'Read from the channel page every 20 seconds; needs sign-in and a visible chat.', saveAll: 'Save schedules', hint: 'Tick the tabs that should send.', alerts: 'Live alerts', watchName: 'Channel name', autoOpen: 'Open for all accounts', checkNow: 'Check now', liveNow: 'Live', offline: 'Offline', unknown: 'Unknown', openFor: 'Running for', alertsNote: 'Checked every minute. You are notified when a stream starts.', dashboard: 'All accounts', accounts: 'Accounts', channels: 'Channels', messages: 'Messages & schedule', log: 'Log', settings: 'Settings', about: 'About',
     addAccount: '+ Account', addTab: '+ Tab', tabs: 'tabs', mute: 'Mute', reload: 'Reload', edit: 'Edit', close: 'Close', remove: 'Remove', save: 'Save', cancel: 'Cancel', add: 'Add',
     empty: 'Add your accounts to start', choose: 'Choose accounts', noProfiles: 'No new Chrome profiles found.', manual: 'Or add an account named', loginOnce: 'Sign in to Kick once inside each account.',
     channelOrUrl: 'Channel name or Kick link', tabName: 'Tab name (optional)', newTab: 'New tab', editTab: 'Edit tab', editAccount: 'Edit account', name: 'Name',
@@ -96,6 +96,16 @@ function layout() {
   });
 }
 
+function elapsed(from) {
+  if (!from) return '';
+  const s = Math.max(0, Math.floor((Date.now() - from) / 1000));
+  const two = n => String(n).padStart(2, '0');
+  return `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+}
+setInterval(() => {
+  if (state) for (const el of document.querySelectorAll('[data-since]')) el.textContent = elapsed(state.since[el.dataset.since]);
+}, 1000);
+
 /* ---------- account cards ---------- */
 function tabPane(account, tab) {
   const key = keyOf(account.id, tab.id);
@@ -104,6 +114,7 @@ function tabPane(account, tab) {
     h('div', { class: 'thead' },
       h('i', { class: `dot ${status}`, data: { dot: key }, title: t(status) || '' }),
       h('span', { class: 'name', title: tab.url }, tab.label),
+      h('span', { class: 'timer', title: t('openFor'), data: { since: key } }, elapsed(state.since[key])),
       btn('↻', () => act('reloadTab', { accountId: account.id, tabId: tab.id }), 'icon', t('reload')),
       btn('✎', () => tabModal(account, tab), 'icon', t('edit')),
       account.tabs.length > 1 && btn('✕', () => { if (confirm(t('confirmTab'))) act('removeTab', { accountId: account.id, tabId: tab.id }); }, 'icon', t('close'))),
@@ -308,6 +319,19 @@ function aboutPage() {
     ABOUT[cfg().language].map(([title, body]) => [h('h3', {}, title), h('p', {}, body)]))];
 }
 
+function alertsPage() {
+  const name = h('input', { id: 'watchName', placeholder: 'abodby', dir: 'ltr' });
+  const add = () => { if (name.value.trim()) act('addWatch', { channel: name.value }).then(ok => { if (ok) render(true); }); };
+  name.onkeydown = e => { if (e.key === 'Enter') add(); };
+  return [h('div', { class: 'panel actions' }, h('div', { class: 'grow' }, name), btn(t('add'), add, 'primary'), btn(t('checkNow'), () => act('checkLive'))),
+    h('div', { class: 'panel' }, h('span', { class: 'muted' }, t('alertsNote')), cfg().watch.map(w => h('div', { class: 'row' },
+      h('i', { class: `dot ${w.live ? 'live' : ''}` }),
+      h('strong', { class: 'grow', dir: 'auto' }, w.channel),
+      h('small', {}, t(w.live === null ? 'unknown' : w.live ? 'liveNow' : 'offline')),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: w.autoOpen, onchange: e => act('setWatch', { channel: w.channel, autoOpen: e.target.checked }) }), t('autoOpen')),
+      btn(t('remove'), () => act('removeWatch', { channel: w.channel }), 'danger'))))];
+}
+
 /* ---------- shell ---------- */
 function go(next) { route = next; render(true); }
 function remember() {
@@ -331,7 +355,7 @@ function render(fresh = false) {
     btn(t('addAccount'), accountModal, 'nav'),
     h('div', { class: 'spacer' }),
     btn(`⟳ ${t('updates')}${state.update.state === 'available' ? ' ●' : ''}`, () => { go('settings'); $('page').scrollTop = $('page').scrollHeight; act('checkUpdate'); }, 'nav'),
-    ...['points', 'channels', 'messages', 'log', 'settings', 'about'].map(x => nav(x, t(x))));
+    ...['alerts', 'points', 'channels', 'messages', 'log', 'settings', 'about'].map(x => nav(x, t(x))));
 
   const one = route.startsWith('account:') && active.find(a => `account:${a.id}` === route);
   if (route.startsWith('account:') && !one) route = 'dashboard';
@@ -350,7 +374,8 @@ function render(fresh = false) {
     // Do not rebuild the form while the user is typing in it.
     if (!fresh && $('scheduleTop')) refreshStatuses();
     else page.replaceChildren(...messagesPage());
-  } else page.replaceChildren(...{ channels: channelsPage, points: pointsPage, log: logPage, settings: settingsPage, about: aboutPage }[route]());
+  } else if (route === 'alerts' && !fresh && document.activeElement?.id === 'watchName') return;
+  else page.replaceChildren(...{ alerts: alertsPage, channels: channelsPage, points: pointsPage, log: logPage, settings: settingsPage, about: aboutPage }[route]());
   remember();
   layout();
 }

@@ -80,6 +80,7 @@ let update = { state: 'idle' };
 const views = new Map();    // key -> { view, accountId, tabId }
 const statuses = new Map(); // key -> status string
 const health = new Map();   // key -> { time, stalls, reloads: [] }
+const since = new Map();    // key -> when the page was last loaded
 
 /* ---------- settings ---------- */
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
@@ -149,6 +150,9 @@ function normalizeSettings(input = {}) {
     quality: QUALITIES.includes(input.quality) ? input.quality : '',
     ui: { route: 'dashboard', big: null, solo: {}, ...input.ui },
     points: { ...input.points },
+    watch: (Array.isArray(input.watch) ? input.watch : []).map(w => ({
+      channel: String(w.channel), autoOpen: w.autoOpen !== false, live: typeof w.live === 'boolean' ? w.live : null
+    })),
     templates: (Array.isArray(input.templates) ? input.templates : ['!claim']).slice(0, 30),
     logs: (Array.isArray(input.logs) ? input.logs : []).slice(-300),
     lastSchedulerAttemptAt: Number(input.lastSchedulerAttemptAt) || 0
@@ -186,7 +190,7 @@ function send(channel, payload) {
 }
 const snapshot = () => ({
   settings, version: APP_VERSION, update,
-  statuses: Object.fromEntries(statuses), packaged: app.isPackaged
+  statuses: Object.fromEntries(statuses), since: Object.fromEntries(since), packaged: app.isPackaged
 });
 const pushState = () => send('state', snapshot());
 function log(level, message) {
@@ -245,8 +249,14 @@ function createView(account, tab) {
     persist();
     pushState();
   };
-  wc.on('did-navigate', (_e, url) => remember(url));
-  wc.on('did-navigate-in-page', (_e, url, isMainFrame) => { if (isMainFrame) remember(url); });
+  const restartTimer = () => { since.set(key, Date.now()); pushState(); };
+  wc.on('did-navigate', (_e, url) => { remember(url); restartTimer(); });
+  wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
+    if (!isMainFrame) return;
+    const before = channelOf(findAccount(account.id)?.tabs.find(t => t.id === tab.id)?.url);
+    remember(url);
+    if (channelOf(url) !== before) restartTimer();
+  });
   wc.on('did-start-loading', () => setStatus(key, 'loading'));
   wc.on('did-stop-loading', () => { if (statuses.get(key) === 'loading') setStatus(key, 'ready'); });
   wc.on('did-fail-load', (_e, code, description, _url, isMainFrame) => {
@@ -267,6 +277,7 @@ function closeView(key) {
   views.delete(key);
   statuses.delete(key);
   health.delete(key);
+  since.delete(key);
   try { win.contentView.removeChildView(record.view); } catch {}
   try { record.view.webContents.close(); } catch {}
 }
@@ -367,6 +378,44 @@ async function readPoints(wc, account) {
   settings.points[key] = { value, at: Date.now() };
   persist();
   if (changed) pushState();
+}
+
+/* ---------- live alerts ---------- */
+// Asks the same channel address Kick's own page uses, from inside an open Kick page.
+// It is not a documented API: an unreadable answer means "unknown" and nothing happens.
+async function isLive(channel) {
+  const page = [...views.values()].map(r => r.view.webContents)
+    .find(wc => !wc.isDestroyed() && !wc.isLoading() && /^https:\/\/(www\.)?kick\.com\//.test(wc.getURL()));
+  if (!page) return null;
+  try {
+    return await page.executeJavaScript(`fetch('/api/v2/channels/' + ${JSON.stringify(encodeURIComponent(channel))}, { headers: { accept: 'application/json' } })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => d && 'livestream' in d ? Boolean(d.livestream && d.livestream.is_live !== false) : null)
+      .catch(() => null)`, true);
+  } catch { return null; }
+}
+let checkingLive = false;
+async function checkLive() {
+  if (checkingLive) return;
+  checkingLive = true;
+  try {
+    for (const { channel } of [...settings.watch]) {
+      const live = await isLive(channel);
+      const item = settings.watch.find(w => w.channel === channel);
+      if (!item || live === null || live === item.live) continue;
+      item.live = live;
+      if (live) {
+        log('info', `${channel} فتح بث.`);
+        if (Notification.isSupported()) new Notification({ title: 'Kick Account Manager', body: `${channel} فتح بث 🔴` }).show();
+        if (item.autoOpen) {
+          actions.addChannels({ everyone: true, channels: channel });
+          syncViews();
+        }
+      }
+      persist();
+      pushState();
+    }
+  } finally { checkingLive = false; }
 }
 
 /* ---------- messages ---------- */
@@ -569,6 +618,17 @@ const actions = {
     settings.quality = quality;
     for (const { view } of views.values()) view.webContents.reload();
   },
+  addWatch({ channel }) {
+    const name = channelOf(kickUrl(channel));
+    if (!name) throw new Error('bad-url');
+    if (!settings.watch.some(w => w.channel === name)) settings.watch.push({ channel: name, autoOpen: true, live: null });
+  },
+  removeWatch({ channel }) { settings.watch = settings.watch.filter(w => w.channel !== channel); },
+  setWatch({ channel, autoOpen }) {
+    const item = settings.watch.find(w => w.channel === channel);
+    if (item) item.autoOpen = Boolean(autoOpen);
+  },
+  async checkLive() { await checkLive(); },
   saveUi({ route, big, solo }) { settings.ui = { route, big, solo }; },
   async refreshPoints() {
     for (const { view, accountId } of views.values()) {
@@ -700,6 +760,8 @@ if (!app.requestSingleInstanceLock()) {
     powerSaveBlocker.start('prevent-app-suspension');
     setInterval(() => schedulerTick().catch(e => fail(e.message)), 2500);
     setInterval(() => watchStreams().catch(e => console.error(e.message)), 20000);
+    setInterval(() => checkLive().catch(e => console.error(e.message)), 60000);
+    setTimeout(() => checkLive().catch(e => console.error(e.message)), 20000);
   });
 }
 app.on('before-quit', () => { quitting = true; writeNow(); });

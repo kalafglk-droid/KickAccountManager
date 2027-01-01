@@ -1,3 +1,7 @@
+# 0.6.2
+- Timer on every tab.
+- Live alerts per channel, with optional automatic opening for all accounts.
+
 # 0.6.1
 - Update button in the side menu.
 - One quality setting for all streams; mute all; turn an account off without removing it.
