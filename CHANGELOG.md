@@ -1,3 +1,9 @@
+# 0.7.4
+- Points: exact balance when Kick provides it; a passing 0 is no longer counted as a gain. Earned totals restart.
+- Points per hour with the picture shown and hidden.
+- 404 pages: the account cache is cleared (sign-in kept); manual button in settings.
+- Lighter pages: ad and tracking hosts blocked; no Kick images while the picture is hidden.
+
 # 0.7.3
 - Hide the picture (all accounts or one): the stream keeps running at 160p.
 - Sending is confirmed by Kick's answer; failed text no longer blocks later sends.

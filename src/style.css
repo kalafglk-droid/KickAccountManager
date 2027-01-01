@@ -62,7 +62,7 @@ button.add-tab{padding:1px 10px;font-size:11px;border-radius:20px;background:var
 .timer{font-size:10px;color:var(--muted);background:var(--bg);border-radius:20px;padding:0 7px;direction:ltr;font-variant-numeric:tabular-nums}
 .slot{flex:1;min-height:0;display:grid;place-items:center;background:#000;color:#66737a;font-size:11px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
-.dot.live{background:var(--accent);box-shadow:0 0 0 3px var(--soft)}.dot.loading,.dot.stalled{background:var(--amber)}.dot.error{background:var(--red)}
+.dot.live{background:var(--accent);box-shadow:0 0 0 3px var(--soft)}.dot.loading,.dot.stalled{background:var(--amber)}.dot.error,.dot.error404{background:var(--red)}
 
 .empty{height:100%;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;color:var(--muted)}.empty img{width:72px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 auto 12px;max-width:900px}

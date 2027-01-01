@@ -1,12 +1,13 @@
 'use strict';
 
 const {
-  app, BrowserWindow, WebContentsView, ipcMain, Tray, Menu, nativeImage,
+  app, BrowserWindow, WebContentsView, session, ipcMain, Tray, Menu, nativeImage,
   Notification, powerSaveBlocker
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const points = require('./points');
 const { autoUpdater } = require('electron-updater');
 
 const APP_VERSION = app.getVersion();
@@ -159,6 +160,8 @@ function normalizeSettings(input = {}) {
     stats: { ...input.stats },   // day -> "account|channel" -> { earned, seconds }
     parked: { ...input.parked }, // schedules of tabs that were closed when a stream ended
     onlyLive: input.onlyLive !== false,
+    lightPages: input.lightPages !== false,
+    pointsVersion: Number(input.pointsVersion) || 0,
     watch: (Array.isArray(input.watch) ? input.watch : []).map(w => ({
       channel: String(w.channel), autoOpen: w.autoOpen !== false, live: typeof w.live === 'boolean' ? w.live : null
     })),
@@ -262,6 +265,7 @@ function findTab(accountId, tabId) {
 function createView(account, tab) {
   const key = viewKey(account.id, tab.id);
   if (views.has(key)) return;
+  lighten(account.id);
   const view = new WebContentsView({
     webPreferences: {
       partition: partitionFor(account.id),
@@ -276,6 +280,7 @@ function createView(account, tab) {
   views.set(key, { view, accountId: account.id, tabId: tab.id });
   win.contentView.addChildView(view);
   wc.setAudioMuted(account.muted);
+  observe(wc, account.id);
 
   wc.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) wc.loadURL(url).catch(() => {});
@@ -292,7 +297,7 @@ function createView(account, tab) {
   };
   const restartTimer = () => { since.set(key, Date.now()); pushState(); };
   wc.on('did-navigate', (_e, url) => { remember(url); restartTimer(); fitPage(views.get(key)); });
-  wc.on('dom-ready', () => fitPage(views.get(key)));
+  wc.on('dom-ready', () => { fitPage(views.get(key)); observe(wc, account.id); askFailures.delete(key); });
   wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
     if (!isMainFrame) return;
     const before = channelOf(findAccount(account.id)?.tabs.find(t => t.id === tab.id)?.url);
@@ -320,6 +325,7 @@ function closeView(key) {
   statuses.delete(key);
   health.delete(key);
   since.delete(key);
+  askFailures.delete(key);
   try { win.contentView.removeChildView(record.view); } catch {}
   try { record.view.webContents.close(); } catch {}
 }
@@ -381,8 +387,9 @@ async function watchStreams() {
     try { ({ account, tab } = findTab(accountId, tabId)); } catch { continue; }
     if (!channelOf(wc.getURL())) continue;
     if (statuses.get(key) === 'error') { repair(key, account, tab); continue; }
+    if (await check404(wc, account)) { setStatus(key, 'error404'); continue; }
     await checkLogin(key, wc, account);
-    await readPoints(wc, account);
+    await readPoints(key, wc, account);
     let video;
     try {
       video = await wc.executeJavaScript(`(() => {
@@ -400,7 +407,14 @@ async function watchStreams() {
     const moving = video.time !== h.time && !(onScreen && video.frames && video.frames === h.frames);
     // Watch time counts only while the video really advances.
     const now = Date.now();
-    if (moving && h.at) { today(`${account.id}|${channelOf(wc.getURL())}`).seconds += Math.min(30, Math.round((now - h.at) / 1000)); persist(); }
+    if (moving && h.at) {
+      const day = today(`${account.id}|${channelOf(wc.getURL())}`);
+      const seconds = Math.min(30, Math.round((now - h.at) / 1000));
+      const part = account.hidden ? 'hiddenSeconds' : 'shownSeconds';
+      day.seconds += seconds;
+      day[part] = (day[part] || 0) + seconds;
+      persist();
+    }
     h.at = now;
     h.time = video.time;
     h.frames = video.frames;
@@ -439,20 +453,7 @@ async function checkLogin(key, wc, account) {
   if (Notification.isSupported()) new Notification({ title: 'Kick Account Manager', body: `${account.label} طلع من تسجيل الدخول` }).show();
 }
 
-/* ---------- channel points (only what the page itself shows) ---------- */
-const POINTS_PROBE = `(() => {
-  const box = [...document.querySelectorAll('textarea, [contenteditable="true"], [role="textbox"]')]
-    .find(el => el.getBoundingClientRect().width > 0 && /chat|message/i.test(['placeholder','aria-label','data-testid','class'].map(a => el.getAttribute(a) || '').join(' ')));
-  if (!box) return null;
-  const base = box.getBoundingClientRect();
-  const found = [...document.querySelectorAll('span, div, p, button')]
-    .filter(el => !el.children.length && /^\\d[\\d,.]*\\s?[KM]?$/i.test(el.textContent.trim()))
-    .map(el => ({ r: el.getBoundingClientRect(), text: el.textContent.trim() }))
-    .filter(x => x.r.width > 0 && x.r.top >= base.bottom - 4 && x.r.top < base.bottom + 90 && x.r.left >= base.left - 60 && x.r.left < base.right)
-    .sort((a, b) => a.r.left - b.r.left);
-  return found.length ? found[0].text : null;
-})()`;
-const toNumber = text => parseFloat(String(text).replace(/,/g, '')) * ({ K: 1e3, M: 1e6 }[String(text).trim().slice(-1).toUpperCase()] || 1);
+/* ---------- channel points ---------- */
 const dayKey = (time = Date.now()) => new Date(time - new Date(time).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 function today(key) {
   const day = dayKey();
@@ -462,19 +463,127 @@ function today(key) {
   }
   return (settings.stats[day][key] ||= { earned: 0, seconds: 0 });
 }
-async function readPoints(wc, account) {
+// One reading for one account on one channel, from whichever source produced it.
+function takePoints(account, channel, reading) {
+  const key = `${account.id}|${channel}`;
+  const before = settings.points[key];
+  const { entry, gain, mixed } = points.apply(before, reading, account.hidden);
+  if (gain > 0) { // spending points is not subtracted
+    const day = today(key);
+    day.earned += gain;
+    // Gains that span a hide/show switch are left out of the comparison.
+    if (!mixed && account.hidden) day.hiddenEarned = (day.hiddenEarned || 0) + gain;
+    if (!mixed && !account.hidden) day.shownEarned = (day.shownEarned || 0) + gain;
+  }
+  settings.points[key] = entry;
+  persist();
+  if (entry.value !== before?.value || entry.near !== before?.near) pushState();
+}
+const askFailures = new Map(); // view key -> refused requests since its last load
+async function readPoints(key, wc, account) {
   const channel = channelOf(wc.getURL());
   if (!channel) return;
-  let value;
-  try { value = await wc.executeJavaScript(POINTS_PROBE, true); } catch { return; }
-  if (!value) return;
-  const key = `${account.id}|${channel}`;
-  const changed = settings.points[key]?.value !== value;
-  const gained = toNumber(value) - toNumber(settings.points[key]?.value ?? value);
-  if (gained > 0) today(key).earned += gained; // spending points is not subtracted
-  settings.points[key] = { value, at: Date.now() };
+  let exact = null;
+  if ((askFailures.get(key) || 0) < 3) {
+    try { exact = await wc.executeJavaScript(points.ASK(channel), true); } catch {}
+    askFailures.set(key, exact == null ? (askFailures.get(key) || 0) + 1 : 0);
+  }
+  if (exact != null) return takePoints(account, channel, { exact });
+  let seen;
+  try { seen = await wc.executeJavaScript(points.PROBE, true); } catch { return; }
+  if (!seen) return;
+  const full = seen.numbers?.find(n => points.agrees(n, seen.text));
+  takePoints(account, channel, full != null ? { exact: full } : { text: seen.text });
+}
+
+/* ---------- what Kick's pages receive ---------- */
+const reported = new Map(); // "account|status path" -> last time written to the log
+function observe(wc, accountId) {
+  const dbg = wc.debugger;
+  try {
+    if (!dbg.isAttached()) dbg.attach('1.3');
+    dbg.sendCommand('Network.enable', { maxTotalBufferSize: 2000000, maxResourceBufferSize: 200000 }).catch(() => {});
+  } catch {}
+  if (wc.observed) return;
+  wc.observed = true;
+  const wanted = new Map(); // requestId -> channel
+  dbg.on('message', (_e, method, p) => {
+    if (method === 'Network.loadingFinished' && wanted.has(p.requestId)) {
+      const channel = wanted.get(p.requestId);
+      wanted.delete(p.requestId);
+      dbg.sendCommand('Network.getResponseBody', { requestId: p.requestId }).then(({ body }) => {
+        const exact = JSON.parse(body)?.data?.points;
+        const account = findAccount(accountId);
+        if (account && Number.isFinite(exact)) takePoints(account, channel, { exact });
+      }).catch(() => {});
+    }
+    if (method !== 'Network.responseReceived') return;
+    let url;
+    try { url = new URL(p.response.url); } catch { return; }
+    if (!/(^|\.)kick\.com$/.test(url.hostname)) return;
+    const points_ = /^\/api\/v2\/channels\/([^/]+)\/points$/.exec(url.pathname);
+    if (points_) { if (p.response.status === 200) wanted.set(p.requestId, decodeURIComponent(points_[1]).toLowerCase()); return; }
+    // Failed pages and requests are written down (address only, no parameters) so errors can be traced.
+    if (p.response.status < 400 || !(p.type === 'Document' || url.pathname.startsWith('/api/'))) return;
+    const what = `${p.response.status} ${url.hostname}${url.pathname.slice(0, 80)}`;
+    const id = `${accountId}|${what}`;
+    if (Date.now() - (reported.get(id) || 0) < 600000) return;
+    reported.set(id, Date.now());
+    log('error', `${findAccount(accountId)?.label}: خطأ ${what}`);
+  });
+}
+
+/* ---------- lighter pages ---------- */
+// Third-party ad and tracking hosts. Nothing of Kick's own, its video or its sign-in is listed.
+const TRACKERS = /(^|\.)(google-analytics\.com|googletagmanager\.com|doubleclick\.net|googlesyndication\.com|googleadservices\.com|connect\.facebook\.net|hotjar\.com|clarity\.ms|analytics\.tiktok\.com|ads-twitter\.com|browser-intake-datadoghq\.com|ingest\.sentry\.io|ingest\.us\.sentry\.io)$/;
+const prepared = new Set();
+function lighten(accountId) {
+  const partition = partitionFor(accountId);
+  if (prepared.has(partition)) return;
+  prepared.add(partition);
+  session.fromPartition(partition).webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, done) => {
+    let host = '';
+    try { host = new URL(details.url).hostname; } catch {}
+    const unseen = details.resourceType === 'image' && /(^|\.)kick\.com$/.test(host) && findAccount(accountId)?.hidden;
+    done({ cancel: Boolean(settings.lightPages && (TRACKERS.test(host) || unseen)) });
+  });
+}
+
+/* ---------- error pages ---------- */
+const NOT_FOUND = `!document.querySelector('video') && (/\\b404\\b/.test(document.title) ||
+  [...document.querySelectorAll('h1, h2, h3, p, span, div')].some(el => !el.children.length && el.textContent.trim() === '404'))`;
+const repaired = new Map(); // account id -> times its cache was cleared in the last hour
+async function clearCache(account) {
+  const ses = session.fromPartition(partitionFor(account.id));
+  await ses.clearCache();
+  // Cookies and local storage stay, so the account stays signed in.
+  await ses.clearStorageData({ storages: ['serviceworkers', 'cachestorage', 'shadercache'] });
+  for (const r of views.values()) if (r.accountId === account.id) r.view.webContents.reload();
+}
+async function check404(wc, account) {
+  let missing;
+  try { missing = await wc.executeJavaScript(NOT_FOUND, true); } catch { return false; }
+  if (!missing) return false;
+  const times = (repaired.get(account.id) || []).filter(t => Date.now() - t < 3600000);
+  if (times.length < 2) {
+    repaired.set(account.id, [...times, Date.now()]);
+    log('error', `${account.label}: صفحة 404، مسحت الكاش وأعدت التحميل (تسجيل الدخول باقي).`);
+    await clearCache(account);
+  }
+  return true;
+}
+
+// Totals counted before 0.7.4 could include the whole balance as a gain, so they start again.
+function resetOldPoints() {
+  if (settings.pointsVersion === 2) return;
+  if (Object.keys(settings.stats).length) {
+    try { fs.copyFileSync(settingsFile(), `${settingsFile()}.before-points-reset`); } catch {}
+    for (const day of Object.values(settings.stats)) for (const v of Object.values(day)) v.earned = 0;
+    settings.points = {};
+    log('info', 'صفّرت عداد النقاط المجموعة لأنه كان يحسب غلط. ساعات المشاهدة باقية.');
+  }
+  settings.pointsVersion = 2;
   persist();
-  if (changed) pushState();
 }
 
 /* ---------- live alerts ---------- */
@@ -570,7 +679,6 @@ async function sendChat(account, tab, message, channel) {
   };
   dbg.on('message', watch);
   try {
-    await dbg.sendCommand('Network.enable');
     await dbg.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
     await dbg.sendCommand('Input.insertText', { text: message });
     const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
@@ -596,7 +704,7 @@ async function sendChat(account, tab, message, channel) {
     return after.count > before.count ? 'تم الإرسال' : 'أُرسلت (بدون تأكيد من Kick)';
   } finally {
     dbg.removeListener('message', watch);
-    try { dbg.detach(); } catch {}
+    dbg.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: false }).catch(() => {});
     wc.executeJavaScript('document.activeElement?.blur()').catch(() => {});
   }
 }
@@ -785,6 +893,12 @@ const actions = {
       }
     }
   },
+  async clearCache({ accountId }) {
+    const account = findAccount(accountId);
+    if (!account) throw new Error('not-found');
+    await clearCache(account);
+    log('info', `${account.label}: مسحت الكاش.`);
+  },
   muteAll({ muted }) { for (const a of settings.accounts) actions.updateAccount({ accountId: a.id, muted }); },
   setQuality({ quality }) {
     if (!QUALITIES.includes(quality)) return;
@@ -804,9 +918,10 @@ const actions = {
   async checkLive() { await checkLive(); },
   saveUi({ route, big, solo }) { settings.ui = { route, big, solo }; },
   async refreshPoints() {
-    for (const { view, accountId } of views.values()) {
+    for (const { view, accountId, tabId } of views.values()) {
+      askFailures.delete(viewKey(accountId, tabId));
       const account = findAccount(accountId);
-      if (account) await readPoints(view.webContents, account);
+      if (account) await readPoints(viewKey(accountId, tabId), view.webContents, account);
     }
   },
   saveSchedules({ items = [] }) {
@@ -868,10 +983,12 @@ const actions = {
   },
   setSettings(patch) {
     if ('schedulesEnabled' in patch) setSchedules(Boolean(patch.schedulesEnabled));
-    const allowed = ['language', 'theme', 'minimizeToTray', 'startWithWindows', 'autoRepair', 'onlyLive'];
+    const allowed = ['language', 'theme', 'minimizeToTray', 'startWithWindows', 'autoRepair', 'onlyLive', 'lightPages'];
     const next = { ...settings };
     for (const k of allowed) if (k in patch) next[k] = patch[k];
+    const relight = 'lightPages' in patch && Boolean(patch.lightPages) !== settings.lightPages;
     settings = normalizeSettings(next);
+    if (relight) for (const { view } of views.values()) view.webContents.reload();
     applyLoginItem();
     buildTray();
   },
@@ -931,6 +1048,7 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(null);
     settings = readSettings();
     skipMissedRuns();
+    resetOldPoints();
     if (recoveredFrom) log('info', `استرجعت الحسابات من نسخة احتياطية (${recoveredFrom}).`);
     initUpdater();
     createWindow();

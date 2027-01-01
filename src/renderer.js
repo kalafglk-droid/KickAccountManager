@@ -2,7 +2,7 @@
 
 const TEXT = {
   ar: {
-    hide: 'إخفاء الصورة', show: 'إظهار الصورة', hideAll: 'إخفاء الصورة للكل', showAll: 'إظهار الصورة للكل', hiddenNote: 'الصورة مخفية، البث شغال', points: 'النقاط', quality: 'الجودة', auto: 'تلقائي', muteAll: 'كتم الكل', unmuteAll: 'تشغيل الصوت', forAll: '+ قناة للكل', power: 'تشغيل / إطفاء', off: 'مطفي', channelsMany: 'أسماء القنوات أو روابطها (أكثر من واحدة: سطر أو مسافة)', everyone: 'أضفها لكل الحسابات', refresh: 'تحديث', updated: 'آخر قراءة', pointsNote: 'تُقرأ من صفحة القناة كل 20 ثانية، وتحتاج تسجيل الدخول وظهور المحادثة.', saveAll: 'حفظ الجدولة', hint: 'علّم التبويبات التي تريد الإرسال فيها.', alerts: 'تنبيه البث', watchName: 'اسم القناة', autoOpen: 'يفتحها ويسكرها', checkNow: 'فحص الآن', liveNow: 'مباشر', offline: 'طافي', unknown: 'غير معروف', openFor: 'شغال منذ', alertsNote: 'يفحص كل دقيقة. القناة المباشرة تبقى مفتوحة عند كل الحسابات، والطافية تُسكر.', onlyLive: 'إرسال المجدول وقت البث فقط', today: 'اليوم', week: 'آخر 7 أيام', month: 'آخر 30 يوم', earned: 'جمعت', watched: 'ساعات المشاهدة', balance: 'الرصيد', hoursShort: 'س', minutesShort: 'د', daily: 'النقاط المجموعة خلال 7 أيام', statsNote: 'يبدأ الحساب من الآن. الرصيد المعروض مقرّب (2.4K) فالمجموع تقريبي.', alertsNote2: '', signedOut: 'غير مسجل الدخول', soloHint: 'اضغط لعرضه وحده', dashboard: 'كل الحسابات', accounts: 'الحسابات', channels: 'القنوات', messages: 'الرسائل والجدولة', log: 'السجل', settings: 'الإعدادات', about: 'حول',
+    cache: 'مسح الكاش', cleared: 'تم مسح الكاش', lightPages: 'تخفيف الصفحات (يمنع الإعلانات والتتبع)', compare: 'معدل النقاط بالساعة', visibleRate: 'والصورة ظاهرة', hiddenRate: 'والصورة مخفية', perHour: 'بالساعة', error404: 'خطأ 404', hide: 'إخفاء الصورة', show: 'إظهار الصورة', hideAll: 'إخفاء الصورة للكل', showAll: 'إظهار الصورة للكل', hiddenNote: 'الصورة مخفية، البث شغال', points: 'النقاط', quality: 'الجودة', auto: 'تلقائي', muteAll: 'كتم الكل', unmuteAll: 'تشغيل الصوت', forAll: '+ قناة للكل', power: 'تشغيل / إطفاء', off: 'مطفي', channelsMany: 'أسماء القنوات أو روابطها (أكثر من واحدة: سطر أو مسافة)', everyone: 'أضفها لكل الحسابات', refresh: 'تحديث', updated: 'آخر قراءة', pointsNote: 'تُقرأ كل 20 ثانية وتحتاج تسجيل الدخول. ≈ تعني رقم مقرّب.', saveAll: 'حفظ الجدولة', hint: 'علّم التبويبات التي تريد الإرسال فيها.', alerts: 'تنبيه البث', watchName: 'اسم القناة', autoOpen: 'يفتحها ويسكرها', checkNow: 'فحص الآن', liveNow: 'مباشر', offline: 'طافي', unknown: 'غير معروف', openFor: 'شغال منذ', alertsNote: 'يفحص كل دقيقة. القناة المباشرة تبقى مفتوحة عند كل الحسابات، والطافية تُسكر.', onlyLive: 'إرسال المجدول وقت البث فقط', today: 'اليوم', week: 'آخر 7 أيام', month: 'آخر 30 يوم', earned: 'جمعت', watched: 'ساعات المشاهدة', balance: 'الرصيد', hoursShort: 'س', minutesShort: 'د', daily: 'النقاط المجموعة خلال 7 أيام', statsNote: '', alertsNote2: '', signedOut: 'غير مسجل الدخول', soloHint: 'اضغط لعرضه وحده', dashboard: 'كل الحسابات', accounts: 'الحسابات', channels: 'القنوات', messages: 'الرسائل والجدولة', log: 'السجل', settings: 'الإعدادات', about: 'حول',
     addAccount: '+ حساب', addTab: '+ تبويب', tabs: 'تبويبات', mute: 'كتم', reload: 'تحديث', edit: 'تعديل', close: 'إغلاق', remove: 'إزالة', save: 'حفظ', cancel: 'إلغاء', add: 'إضافة',
     empty: 'أضف حساباتك للبدء', choose: 'اختيار الحسابات', noProfiles: 'لم يُعثر على ملفات Chrome جديدة.', manual: 'أو أضف حساباً باسم', loginOnce: 'سجّل الدخول إلى Kick مرة واحدة داخل كل حساب.',
     channelOrUrl: 'اسم القناة أو رابط Kick', tabName: 'اسم التبويب (اختياري)', newTab: 'تبويب جديد', editTab: 'تعديل التبويب', editAccount: 'تعديل الحساب', name: 'الاسم',
@@ -14,7 +14,7 @@ const TEXT = {
     errors: { 'bad-url': 'اكتب اسم قناة أو رابط kick.com فقط.', 'empty-message': 'اكتب الرسالة أولاً.', 'no-channel': 'هذا التبويب ليس على قناة. افتح قناة أولاً.', 'setup-only': 'التحديث يعمل في النسخة المثبتة بملف Setup فقط.', busy: 'يوجد إرسال جارٍ.' }
   },
   en: {
-    hide: 'Hide picture', show: 'Show picture', hideAll: 'Hide all pictures', showAll: 'Show all pictures', hiddenNote: 'Picture hidden, stream still running', points: 'Points', quality: 'Quality', auto: 'Auto', muteAll: 'Mute all', unmuteAll: 'Unmute all', forAll: '+ Channel for all', power: 'Turn on / off', off: 'Off', channelsMany: 'Channel names or links (several: new line or space)', everyone: 'Add to every account', refresh: 'Refresh', updated: 'Last read', pointsNote: 'Read from the channel page every 20 seconds; needs sign-in and a visible chat.', saveAll: 'Save schedules', hint: 'Tick the tabs that should send.', alerts: 'Live alerts', watchName: 'Channel name', autoOpen: 'Open and close it', checkNow: 'Check now', liveNow: 'Live', offline: 'Offline', unknown: 'Unknown', openFor: 'Running for', alertsNote: 'Checked every minute. Live channels stay open on every account; offline ones are closed.', onlyLive: 'Send scheduled messages only while live', today: 'Today', week: 'Last 7 days', month: 'Last 30 days', earned: 'Earned', watched: 'Watch time', balance: 'Balance', hoursShort: 'h', minutesShort: 'm', daily: 'Points earned over 7 days', statsNote: 'Counting starts now. The shown balance is rounded (2.4K), so totals are approximate.', signedOut: 'Signed out', soloHint: 'Click to show it alone', dashboard: 'All accounts', accounts: 'Accounts', channels: 'Channels', messages: 'Messages & schedule', log: 'Log', settings: 'Settings', about: 'About',
+    cache: 'Clear cache', cleared: 'Cache cleared', lightPages: 'Lighter pages (blocks ads and trackers)', compare: 'Points per hour', visibleRate: 'Picture shown', hiddenRate: 'Picture hidden', perHour: 'per hour', error404: 'Error 404', hide: 'Hide picture', show: 'Show picture', hideAll: 'Hide all pictures', showAll: 'Show all pictures', hiddenNote: 'Picture hidden, stream still running', points: 'Points', quality: 'Quality', auto: 'Auto', muteAll: 'Mute all', unmuteAll: 'Unmute all', forAll: '+ Channel for all', power: 'Turn on / off', off: 'Off', channelsMany: 'Channel names or links (several: new line or space)', everyone: 'Add to every account', refresh: 'Refresh', updated: 'Last read', pointsNote: 'Read from the channel page every 20 seconds; needs sign-in and a visible chat.', saveAll: 'Save schedules', hint: 'Tick the tabs that should send.', alerts: 'Live alerts', watchName: 'Channel name', autoOpen: 'Open and close it', checkNow: 'Check now', liveNow: 'Live', offline: 'Offline', unknown: 'Unknown', openFor: 'Running for', alertsNote: 'Checked every minute. Live channels stay open on every account; offline ones are closed.', onlyLive: 'Send scheduled messages only while live', today: 'Today', week: 'Last 7 days', month: 'Last 30 days', earned: 'Earned', watched: 'Watch time', balance: 'Balance', hoursShort: 'h', minutesShort: 'm', daily: 'Points earned over 7 days', statsNote: 'Counting starts now. The shown balance is rounded (2.4K), so totals are approximate.', signedOut: 'Signed out', soloHint: 'Click to show it alone', dashboard: 'All accounts', accounts: 'Accounts', channels: 'Channels', messages: 'Messages & schedule', log: 'Log', settings: 'Settings', about: 'About',
     addAccount: '+ Account', addTab: '+ Tab', tabs: 'tabs', mute: 'Mute', reload: 'Reload', edit: 'Edit', close: 'Close', remove: 'Remove', save: 'Save', cancel: 'Cancel', add: 'Add',
     empty: 'Add your accounts to start', choose: 'Choose accounts', noProfiles: 'No new Chrome profiles found.', manual: 'Or add an account named', loginOnce: 'Sign in to Kick once inside each account.',
     channelOrUrl: 'Channel name or Kick link', tabName: 'Tab name (optional)', newTab: 'New tab', editTab: 'Edit tab', editAccount: 'Edit account', name: 'Name',
@@ -31,12 +31,12 @@ const ABOUT = {
     ['تسجيل الدخول', 'من صفحة Kick الرسمية داخل الحساب. قد يمنع Google الدخول من المتصفحات المدمجة؛ عندها استخدم البريد وكلمة المرور.'],
     ['الجدولة', 'كل جدول مربوط بقناته. إذا انتقل التبويب لقناة أخرى لا يُرسل شيء. الرسائل الفائتة لا تُرسل دفعة واحدة، والإرسال غير المؤكد لا يُعاد.'],
     ['مراقبة البث', 'يُفحص الفيديو كل 20 ثانية. إذا توقف دقيقة يُعاد تحميل تبويبه فقط، بحد أقصى 3 مرات في الساعة.'],
-    ['النقاط', 'لا يعرض التطبيق رصيد النقاط: لا توجد طريقة رسمية موثوقة لقراءته. يظهر داخل صفحة القناة نفسها.']],
+    ['النقاط', 'يظهر الرصيد بالرقم الكامل إذا وفره Kick، وعلامة ≈ تعني رقم Kick المقرّب. تُحسب المجموعة من الفرق بين قراءتين.']],
   en: [['Accounts', 'Each account has its own Chromium session stored on this PC. Chrome profile names are only labels; passwords and logins are not copied.'],
     ['Sign-in', 'Use the official Kick page inside each account. Google may block sign-in from embedded browsers; use email and password then.'],
     ['Schedules', 'Each schedule is bound to its channel. If the tab moves to another channel nothing is sent. Missed messages are not sent in a burst and unconfirmed sends are not repeated.'],
     ['Stream watch', 'Video is checked every 20 seconds. After a minute without movement only that tab is reloaded, at most 3 times an hour.'],
-    ['Points', 'The app shows no points balance: there is no reliable official way to read it. See it on the channel page.']]
+    ['Points', 'The balance is shown in full when Kick provides it; ≈ marks Kick\'s rounded text. Earnings are the difference between two readings.']]
 };
 
 let state = null;
@@ -286,6 +286,7 @@ function accountsPanel() {
     btn('↓', () => act('moveAccount', { accountId: a.id, step: 1 }), '', t('down')),
     btn(t(a.enabled ? 'enabled' : 'disabled'), () => act('updateAccount', { accountId: a.id, enabled: !a.enabled }), a.enabled ? 'primary' : ''),
     btn(t('edit'), () => renameModal(a)),
+    btn(t('cache'), () => act('clearCache', { accountId: a.id }, t('cleared'))),
     btn(t('remove'), () => { if (confirm(t('confirmAccount'))) act('removeAccount', { accountId: a.id }); }, 'danger'))));
 }
 function scheduleStatus(s) {
@@ -325,6 +326,14 @@ function totals(days, match = () => true) {
   return { earned, seconds };
 }
 const number = n => Math.round(n).toLocaleString('en-US');
+// Exact figures are shown in full; "≈" marks Kick's rounded text.
+const balance = p => !p?.value ? '—' : p.near ? `≈ ${p.near}` : p.exact != null ? number(p.exact) : /[KM]$/i.test(p.value) ? `≈ ${p.value}` : p.value;
+function rate(part) {
+  let earned = 0, seconds = 0;
+  for (let i = 0; i < period; i++) for (const v of Object.values(cfg().stats[dayKey(i)] || {})) { earned += v[`${part}Earned`] || 0; seconds += v[`${part}Seconds`] || 0; }
+  // Less than half an hour says nothing yet.
+  return seconds < 1800 ? '—' : `${number(earned / (seconds / 3600))} ${t('perHour')}`;
+}
 const duration = s => `${Math.floor(s / 3600)}${t('hoursShort')} ${Math.floor(s / 60) % 60}${t('minutesShort')}`;
 function pointsPage() {
   const channels = [...new Set(cfg().accounts.flatMap(a => a.tabs.map(x => /kick\.com\/([^/?#]+)/.exec(x.url)?.[1]?.toLowerCase())).concat(Object.keys(cfg().points).map(k => k.split('|')[1])).filter(Boolean))];
@@ -343,13 +352,15 @@ function pointsPage() {
       h('span', { class: 'grow' }), btn([icon('reload'), t('refresh')], () => act('refreshPoints'))),
     h('div', { class: 'stats' }, stat(t('earned'), `+${number(all.earned)}`), stat(t('watched'), duration(all.seconds))),
     h('div', { class: 'panel' }, h('h2', {}, t('daily')), chart),
+    h('div', { class: 'panel' }, h('h2', {}, t('compare')),
+      ['shown', 'hidden'].map(part => h('div', { class: 'row' }, h('span', { class: 'grow' }, t(part === 'shown' ? 'visibleRate' : 'hiddenRate')), h('strong', {}, rate(part))))),
     ...channels.map(channel => h('div', { class: 'panel' }, h('h2', { dir: 'ltr' }, channel),
       h('div', { class: 'row head' }, h('span', { class: 'grow' }, t('account')), h('span', {}, t('balance')), h('span', {}, t('earned')), h('span', {}, t('watched'))),
       cfg().accounts.map(a => {
         const key = `${a.id}|${channel}`;
         const sum = totals(period, k => k === key);
         return h('div', { class: 'row points' }, h('span', { class: 'grow who' }, avatar(a), a.label),
-          h('strong', { dir: 'ltr' }, cfg().points[key]?.value || '—'),
+          h('strong', { dir: 'ltr' }, balance(cfg().points[key])),
           h('span', { class: 'plus', dir: 'ltr' }, `+${number(sum.earned)}`),
           h('span', {}, duration(sum.seconds)));
       }))),
@@ -372,7 +383,7 @@ function settingsPage() {
   return [accountsPanel(), h('div', { class: 'panel' },
     choice('language', 'language', [['ar', 'العربية'], ['en', 'English']]),
     choice('theme', 'theme', [['dark', t('dark')], ['light', t('light')]]),
-    toggle('onlyLive', 'onlyLive'), toggle('minimizeToTray', 'tray'), toggle('startWithWindows', 'startup'), toggle('schedulesEnabled', 'schedules'), toggle('autoRepair', 'repair'),
+    toggle('onlyLive', 'onlyLive'), toggle('lightPages', 'lightPages'), toggle('minimizeToTray', 'tray'), toggle('startWithWindows', 'startup'), toggle('schedulesEnabled', 'schedules'), toggle('autoRepair', 'repair'),
     h('div', { class: 'row' }, h('span', { class: 'grow' }), btn(t('emergency'), () => act('emergencyStop'), 'danger'))),
   h('div', { class: 'panel' }, h('h2', {}, `${t('updates')} · ${state.version}`),
     h('div', { class: 'row' }, h('span', { class: 'grow' }, text),
