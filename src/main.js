@@ -19,7 +19,7 @@ const QUALITIES = ['', '160', '360', '480', '720', '1080'];
 // Move Electron app/session/cache/temp data off the system drive before Chromium starts.
 // This matters because Electron's sessionData defaults to userData (normally under C:\\Users\\...\\AppData).
 function configureStoragePaths() {
-  if (process.platform !== 'win32') return { root: app.getPath('userData'), migrated: false };
+  if (process.platform !== 'win32') return { root: app.getPath('userData'), legacy: '', migrated: false };
 
   const legacyUserData = app.getPath('userData');
   const preferredRoot = process.env.KICK_MANAGER_DATA_ROOT || 'D:\\KickAccountManagerData';
@@ -60,10 +60,10 @@ function configureStoragePaths() {
   catch (error) { console.warn('Could not set app log path:', error.message); }
 
   console.log(`Kick Account Manager storage root: ${root}`);
-  return { root, migrated: fs.existsSync(newSettings) };
+  return { root, legacy: legacyUserData, migrated: fs.existsSync(newSettings) };
 }
 
-configureStoragePaths();
+const STORAGE_INFO = configureStoragePaths();
 
 // Keep streams running while hidden, minimised or in the tray.
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -132,6 +132,7 @@ function normalizeSettings(input = {}) {
     profileDirectory: String(a.profileDirectory || ''),
     enabled: a.enabled !== false,
     muted: Boolean(a.muted),
+    hidden: Boolean(a.hidden),
     loggedOut: Boolean(a.loggedOut),
     tabs: (Array.isArray(a.tabs) && a.tabs.length ? a.tabs : [{ id: 'kick-home', label: 'Kick', url: HOME_URL }]).map((t, j) => {
       const url = String(t.url || HOME_URL);
@@ -145,6 +146,7 @@ function normalizeSettings(input = {}) {
   return {
     version: APP_VERSION,
     accounts,
+    emptied: Boolean(input.emptied) && !accounts.length,
     language: input.language === 'en' ? 'en' : 'ar',
     theme: input.theme === 'light' ? 'light' : 'dark',
     minimizeToTray: input.minimizeToTray !== false,
@@ -165,28 +167,60 @@ function normalizeSettings(input = {}) {
     lastSchedulerAttemptAt: Number(input.lastSchedulerAttemptAt) || 0
   };
 }
+// A settings file is usable only if it parses and holds an account list.
+function parseSettings(file) {
+  try {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Array.isArray(data?.accounts) ? data : null;
+  } catch { return null; }
+}
+const backupDir = () => path.join(app.getPath('userData'), 'backups');
+function backupFiles() {
+  try { return fs.readdirSync(backupDir()).filter(f => /^settings-.*\.json$/.test(f)).sort().reverse().map(f => path.join(backupDir(), f)); }
+  catch { return []; }
+}
+let recoveredFrom = '';
 function readSettings() {
-  for (const file of [settingsFile(), `${settingsFile()}.bak`]) {
-    try {
-      const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (file === settingsFile()) {
-        const backup = `${file}.before-0.6`;
-        if (data.version !== APP_VERSION && !fs.existsSync(backup)) fs.copyFileSync(file, backup);
-      }
-      return normalizeSettings(data);
-    } catch {}
+  const file = settingsFile();
+  let data = parseSettings(file);
+  if (data) {
+    const old = `${file}.before-0.6`;
+    if (data.version !== APP_VERSION && !fs.existsSync(old)) try { fs.copyFileSync(file, old); } catch {}
+  } else if (fs.existsSync(file)) {
+    try { fs.copyFileSync(file, `${file}.damaged-${Date.now()}`); } catch {}
   }
-  return normalizeSettings();
+  // Missing accounts that the user did not remove means the file was lost: take the newest copy that has them.
+  if (!data?.accounts.length && !data?.emptied) {
+    const copies = [`${file}.bak`, ...backupFiles(), `${file}.before-0.6`];
+    if (STORAGE_INFO.legacy) copies.push(path.join(STORAGE_INFO.legacy, 'settings.json'));
+    for (const copy of copies) {
+      const found = parseSettings(copy);
+      if (found?.accounts.length) { data = found; recoveredFrom = path.basename(copy); break; }
+    }
+  }
+  return normalizeSettings(data || {});
+}
+// Written to disk before it replaces the old file, so a power cut cannot leave it empty.
+function durableWrite(file, text) {
+  const fd = fs.openSync(`${file}.tmp`, 'w');
+  try { fs.writeFileSync(fd, text, 'utf8'); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  fs.renameSync(`${file}.tmp`, file);
 }
 function writeNow() {
   clearTimeout(saveTimer);
   if (!settings) return;
   try {
     const file = settingsFile();
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(`${file}.tmp`, JSON.stringify(settings, null, 2), 'utf8');
-    if (fs.existsSync(file)) fs.copyFileSync(file, `${file}.bak`);
-    fs.renameSync(`${file}.tmp`, file);
+    fs.mkdirSync(backupDir(), { recursive: true });
+    const text = JSON.stringify(settings, null, 2);
+    const previous = parseSettings(file);
+    if (previous?.accounts.length) durableWrite(`${file}.bak`, JSON.stringify(previous, null, 2));
+    durableWrite(file, text);
+    if (settings.accounts.length) {
+      const day = path.join(backupDir(), `settings-${new Date().toISOString().slice(0, 10)}.json`);
+      if (!fs.existsSync(day) || Date.now() - fs.statSync(day).mtimeMs > 3600000) durableWrite(day, text);
+      for (const extra of backupFiles().slice(7)) fs.rmSync(extra, { force: true });
+    }
   } catch (error) { console.error('settings save failed:', error.message); }
 }
 function persist() { clearTimeout(saveTimer); saveTimer = setTimeout(writeNow, 200); }
@@ -527,16 +561,44 @@ async function sendChat(account, tab, message, channel) {
   // DevTools input works even when the view is hidden or the app is in the tray.
   const dbg = wc.debugger;
   if (!dbg.isAttached()) dbg.attach('1.3');
+  // Kick's own answer to the chat request is the surest proof; it is only observed, never replayed.
+  const requests = new Set();
+  let answer = 0;
+  const watch = (_e, method, p) => {
+    if (method === 'Network.requestWillBeSent' && p.request.method === 'POST' && /\/messages\/send\//.test(p.request.url)) requests.add(p.requestId);
+    if (method === 'Network.responseReceived' && requests.has(p.requestId)) answer = p.response.status;
+  };
+  dbg.on('message', watch);
   try {
+    await dbg.sendCommand('Network.enable');
+    await dbg.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
     await dbg.sendCommand('Input.insertText', { text: message });
     const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
     await dbg.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', text: '\r', ...enter });
     await dbg.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
-  } finally { try { dbg.detach(); } catch {} }
-  await delay(2500);
-  const after = await wc.executeJavaScript(CHAT_PROBE(message), true);
-  wc.executeJavaScript('document.activeElement?.blur()').catch(() => {});
-  if (after.text || after.count <= before.count) throw new Error('تعذر تأكيد الإرسال، ولن يُعاد تلقائياً');
+    for (let i = 0; i < 16 && !answer; i++) await delay(500);
+    const after = await wc.executeJavaScript(CHAT_PROBE(message), true);
+    // Leftover text would look like the user typing and block every later send.
+    if (after.text === message) {
+      // Select inside the box that was just typed in, and only if it still holds our text.
+      const selected = await wc.executeJavaScript(`(() => { const el = document.activeElement;
+        if (String(el?.value ?? el?.innerText ?? '').trim() !== ${JSON.stringify(message)}) return false;
+        if (el.select) el.select(); else document.execCommand('selectAll'); return true; })()`, true);
+      if (selected) {
+        const erase = { key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 };
+        await dbg.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', ...erase });
+        await dbg.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...erase });
+      }
+    }
+    if (answer >= 400) throw new Error(`Kick رفض الرسالة (رمز ${answer})${answer === 401 ? '، سجّل الدخول من جديد' : answer === 429 ? '، إرسال كثير' : ''}`);
+    if (answer) return 'تم الإرسال';
+    if (after.text) throw new Error('ما انرسلت الرسالة (زر الإرسال ما استجاب)');
+    return after.count > before.count ? 'تم الإرسال' : 'أُرسلت (بدون تأكيد من Kick)';
+  } finally {
+    dbg.removeListener('message', watch);
+    try { dbg.detach(); } catch {}
+    wc.executeJavaScript('document.activeElement?.blur()').catch(() => {});
+  }
 }
 
 async function schedulerTick() {
@@ -562,8 +624,7 @@ async function schedulerTick() {
       settings.lastSchedulerAttemptAt = now;
       writeNow();
       try {
-        await sendChat(account, tab, s.message, s.channel);
-        s.lastResult = 'تم الإرسال';
+        s.lastResult = await sendChat(account, tab, s.message, s.channel);
         log('info', `أُرسلت "${s.message}" من ${account.label} إلى ${s.channel}.`);
       } catch (error) {
         s.lastResult = error.message;
@@ -611,7 +672,12 @@ function initUpdater() {
   autoUpdater.on('update-not-available', () => setUpdate({ state: 'latest' }));
   autoUpdater.on('download-progress', p => setUpdate({ state: 'downloading', percent: Math.round(p.percent), version: update.version }));
   autoUpdater.on('update-downloaded', i => setUpdate({ state: 'downloaded', version: i.version }));
-  autoUpdater.on('error', e => { setUpdate({ state: 'error' }); log('error', `التحديث: ${String(e.message).split('\n')[0]}`); });
+  autoUpdater.on('error', e => {
+    // A release that is published but still building has no latest.yml yet.
+    if (/latest\.yml/.test(e.message) && /404/.test(e.message)) return setUpdate({ state: 'latest' });
+    setUpdate({ state: 'error' });
+    log('error', `التحديث: ${String(e.message).split('\n')[0]}`);
+  });
 }
 
 /* ---------- system ---------- */
@@ -666,7 +732,10 @@ const actions = {
       });
     }
   },
-  removeAccount({ accountId }) { settings.accounts = settings.accounts.filter(a => a.id !== accountId); },
+  removeAccount({ accountId }) {
+    settings.accounts = settings.accounts.filter(a => a.id !== accountId);
+    settings.emptied = !settings.accounts.length;
+  },
   updateAccount({ accountId, label, enabled, muted }) {
     const a = findAccount(accountId);
     if (!a) throw new Error('not-found');
@@ -703,6 +772,16 @@ const actions = {
           closeView(viewKey(account.id, first.id));
           account.tabs = [tab];
         } else account.tabs.push(tab);
+      }
+    }
+  },
+  setHidden({ accountId, hidden }) {
+    for (const a of settings.accounts.filter(x => !accountId || x.id === accountId)) {
+      if (a.hidden === Boolean(hidden)) continue;
+      a.hidden = Boolean(hidden);
+      for (const r of views.values()) if (r.accountId === a.id) {
+        if (a.hidden) r.view.setVisible(false);
+        r.view.webContents.reload(); // the player reads the quality on load
       }
     }
   },
@@ -818,7 +897,11 @@ ipcMain.handle('act', async (event, name, data) => {
     return { state: snapshot() };
   } catch (error) { return { error: error.message, state: snapshot() }; }
 });
-ipcMain.on('quality', event => { event.returnValue = settings?.quality || ''; });
+// A hidden picture is also fetched at the lowest quality.
+ipcMain.on('quality', event => {
+  const record = [...views.values()].find(r => r.view.webContents === event.sender);
+  event.returnValue = (record && findAccount(record.accountId)?.hidden ? '160' : settings?.quality) || '';
+});
 ipcMain.handle('detect', event => (fromUi(event) ? detectProfiles() : []));
 ipcMain.on('layout', (event, panes) => { if (fromUi(event)) applyLayout(panes); });
 
@@ -848,6 +931,7 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(null);
     settings = readSettings();
     skipMissedRuns();
+    if (recoveredFrom) log('info', `استرجعت الحسابات من نسخة احتياطية (${recoveredFrom}).`);
     initUpdater();
     createWindow();
     buildTray();

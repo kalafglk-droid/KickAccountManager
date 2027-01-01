@@ -2,7 +2,7 @@
 
 const TEXT = {
   ar: {
-    points: 'النقاط', quality: 'الجودة', auto: 'تلقائي', muteAll: 'كتم الكل', unmuteAll: 'تشغيل الصوت', forAll: '+ قناة للكل', power: 'تشغيل / إطفاء', off: 'مطفي', channelsMany: 'أسماء القنوات أو روابطها (أكثر من واحدة: سطر أو مسافة)', everyone: 'أضفها لكل الحسابات', refresh: 'تحديث', updated: 'آخر قراءة', pointsNote: 'تُقرأ من صفحة القناة كل 20 ثانية، وتحتاج تسجيل الدخول وظهور المحادثة.', saveAll: 'حفظ الجدولة', hint: 'علّم التبويبات التي تريد الإرسال فيها.', alerts: 'تنبيه البث', watchName: 'اسم القناة', autoOpen: 'يفتحها ويسكرها', checkNow: 'فحص الآن', liveNow: 'مباشر', offline: 'طافي', unknown: 'غير معروف', openFor: 'شغال منذ', alertsNote: 'يفحص كل دقيقة. القناة المباشرة تبقى مفتوحة عند كل الحسابات، والطافية تُسكر.', onlyLive: 'إرسال المجدول وقت البث فقط', today: 'اليوم', week: 'آخر 7 أيام', month: 'آخر 30 يوم', earned: 'جمعت', watched: 'ساعات المشاهدة', balance: 'الرصيد', hoursShort: 'س', minutesShort: 'د', daily: 'النقاط المجموعة خلال 7 أيام', statsNote: 'يبدأ الحساب من الآن. الرصيد المعروض مقرّب (2.4K) فالمجموع تقريبي.', alertsNote2: '', signedOut: 'غير مسجل الدخول', soloHint: 'اضغط لعرضه وحده', dashboard: 'كل الحسابات', accounts: 'الحسابات', channels: 'القنوات', messages: 'الرسائل والجدولة', log: 'السجل', settings: 'الإعدادات', about: 'حول',
+    hide: 'إخفاء الصورة', show: 'إظهار الصورة', hideAll: 'إخفاء الصورة للكل', showAll: 'إظهار الصورة للكل', hiddenNote: 'الصورة مخفية، البث شغال', points: 'النقاط', quality: 'الجودة', auto: 'تلقائي', muteAll: 'كتم الكل', unmuteAll: 'تشغيل الصوت', forAll: '+ قناة للكل', power: 'تشغيل / إطفاء', off: 'مطفي', channelsMany: 'أسماء القنوات أو روابطها (أكثر من واحدة: سطر أو مسافة)', everyone: 'أضفها لكل الحسابات', refresh: 'تحديث', updated: 'آخر قراءة', pointsNote: 'تُقرأ من صفحة القناة كل 20 ثانية، وتحتاج تسجيل الدخول وظهور المحادثة.', saveAll: 'حفظ الجدولة', hint: 'علّم التبويبات التي تريد الإرسال فيها.', alerts: 'تنبيه البث', watchName: 'اسم القناة', autoOpen: 'يفتحها ويسكرها', checkNow: 'فحص الآن', liveNow: 'مباشر', offline: 'طافي', unknown: 'غير معروف', openFor: 'شغال منذ', alertsNote: 'يفحص كل دقيقة. القناة المباشرة تبقى مفتوحة عند كل الحسابات، والطافية تُسكر.', onlyLive: 'إرسال المجدول وقت البث فقط', today: 'اليوم', week: 'آخر 7 أيام', month: 'آخر 30 يوم', earned: 'جمعت', watched: 'ساعات المشاهدة', balance: 'الرصيد', hoursShort: 'س', minutesShort: 'د', daily: 'النقاط المجموعة خلال 7 أيام', statsNote: 'يبدأ الحساب من الآن. الرصيد المعروض مقرّب (2.4K) فالمجموع تقريبي.', alertsNote2: '', signedOut: 'غير مسجل الدخول', soloHint: 'اضغط لعرضه وحده', dashboard: 'كل الحسابات', accounts: 'الحسابات', channels: 'القنوات', messages: 'الرسائل والجدولة', log: 'السجل', settings: 'الإعدادات', about: 'حول',
     addAccount: '+ حساب', addTab: '+ تبويب', tabs: 'تبويبات', mute: 'كتم', reload: 'تحديث', edit: 'تعديل', close: 'إغلاق', remove: 'إزالة', save: 'حفظ', cancel: 'إلغاء', add: 'إضافة',
     empty: 'أضف حساباتك للبدء', choose: 'اختيار الحسابات', noProfiles: 'لم يُعثر على ملفات Chrome جديدة.', manual: 'أو أضف حساباً باسم', loginOnce: 'سجّل الدخول إلى Kick مرة واحدة داخل كل حساب.',
     channelOrUrl: 'اسم القناة أو رابط Kick', tabName: 'اسم التبويب (اختياري)', newTab: 'تبويب جديد', editTab: 'تعديل التبويب', editAccount: 'تعديل الحساب', name: 'الاسم',
@@ -14,7 +14,7 @@ const TEXT = {
     errors: { 'bad-url': 'اكتب اسم قناة أو رابط kick.com فقط.', 'empty-message': 'اكتب الرسالة أولاً.', 'no-channel': 'هذا التبويب ليس على قناة. افتح قناة أولاً.', 'setup-only': 'التحديث يعمل في النسخة المثبتة بملف Setup فقط.', busy: 'يوجد إرسال جارٍ.' }
   },
   en: {
-    points: 'Points', quality: 'Quality', auto: 'Auto', muteAll: 'Mute all', unmuteAll: 'Unmute all', forAll: '+ Channel for all', power: 'Turn on / off', off: 'Off', channelsMany: 'Channel names or links (several: new line or space)', everyone: 'Add to every account', refresh: 'Refresh', updated: 'Last read', pointsNote: 'Read from the channel page every 20 seconds; needs sign-in and a visible chat.', saveAll: 'Save schedules', hint: 'Tick the tabs that should send.', alerts: 'Live alerts', watchName: 'Channel name', autoOpen: 'Open and close it', checkNow: 'Check now', liveNow: 'Live', offline: 'Offline', unknown: 'Unknown', openFor: 'Running for', alertsNote: 'Checked every minute. Live channels stay open on every account; offline ones are closed.', onlyLive: 'Send scheduled messages only while live', today: 'Today', week: 'Last 7 days', month: 'Last 30 days', earned: 'Earned', watched: 'Watch time', balance: 'Balance', hoursShort: 'h', minutesShort: 'm', daily: 'Points earned over 7 days', statsNote: 'Counting starts now. The shown balance is rounded (2.4K), so totals are approximate.', signedOut: 'Signed out', soloHint: 'Click to show it alone', dashboard: 'All accounts', accounts: 'Accounts', channels: 'Channels', messages: 'Messages & schedule', log: 'Log', settings: 'Settings', about: 'About',
+    hide: 'Hide picture', show: 'Show picture', hideAll: 'Hide all pictures', showAll: 'Show all pictures', hiddenNote: 'Picture hidden, stream still running', points: 'Points', quality: 'Quality', auto: 'Auto', muteAll: 'Mute all', unmuteAll: 'Unmute all', forAll: '+ Channel for all', power: 'Turn on / off', off: 'Off', channelsMany: 'Channel names or links (several: new line or space)', everyone: 'Add to every account', refresh: 'Refresh', updated: 'Last read', pointsNote: 'Read from the channel page every 20 seconds; needs sign-in and a visible chat.', saveAll: 'Save schedules', hint: 'Tick the tabs that should send.', alerts: 'Live alerts', watchName: 'Channel name', autoOpen: 'Open and close it', checkNow: 'Check now', liveNow: 'Live', offline: 'Offline', unknown: 'Unknown', openFor: 'Running for', alertsNote: 'Checked every minute. Live channels stay open on every account; offline ones are closed.', onlyLive: 'Send scheduled messages only while live', today: 'Today', week: 'Last 7 days', month: 'Last 30 days', earned: 'Earned', watched: 'Watch time', balance: 'Balance', hoursShort: 'h', minutesShort: 'm', daily: 'Points earned over 7 days', statsNote: 'Counting starts now. The shown balance is rounded (2.4K), so totals are approximate.', signedOut: 'Signed out', soloHint: 'Click to show it alone', dashboard: 'All accounts', accounts: 'Accounts', channels: 'Channels', messages: 'Messages & schedule', log: 'Log', settings: 'Settings', about: 'About',
     addAccount: '+ Account', addTab: '+ Tab', tabs: 'tabs', mute: 'Mute', reload: 'Reload', edit: 'Edit', close: 'Close', remove: 'Remove', save: 'Save', cancel: 'Cancel', add: 'Add',
     empty: 'Add your accounts to start', choose: 'Choose accounts', noProfiles: 'No new Chrome profiles found.', manual: 'Or add an account named', loginOnce: 'Sign in to Kick once inside each account.',
     channelOrUrl: 'Channel name or Kick link', tabName: 'Tab name (optional)', newTab: 'New tab', editTab: 'Edit tab', editAccount: 'Edit account', name: 'Name',
@@ -78,6 +78,7 @@ const ICONS = {
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
   coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5v9M9 10h4.5a2 2 0 0 1 0 4H9',
   tv: 'M3 6h18v12H3zM8 21h8',
+  tvoff: 'M3 6h18v12H3zM8 21h8M4 3l16 18',
   chat: 'M4 5h16v11H9l-5 4z',
   log: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   gear: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4',
@@ -122,7 +123,7 @@ async function act(name, data, done) {
 function layout() {
   cancelAnimationFrame(layout.frame);
   layout.frame = requestAnimationFrame(() => {
-    const panes = modalOpen ? [] : [...document.querySelectorAll('.slot')].map(slot => {
+    const panes = modalOpen ? [] : [...document.querySelectorAll('.slot:not(.lite)')].map(slot => {
       const r = slot.getBoundingClientRect();
       // Clip to the owning card so a page can never cover another account.
       const c = slot.closest('.account').getBoundingClientRect();
@@ -160,7 +161,8 @@ function tabPane(account, tab) {
       ibtn('reload', () => act('reloadTab', { accountId: account.id, tabId: tab.id }), '', t('reload')),
       ibtn('edit', () => tabModal(account, tab), '', t('edit')),
       account.tabs.length > 1 && ibtn('close', () => { if (confirm(t('confirmTab'))) act('removeTab', { accountId: account.id, tabId: tab.id }); }, 'danger', t('close'))),
-    h('div', { class: 'slot', data: { key } }, status === 'error' ? t('error') : t('loading')));
+    account.hidden ? h('div', { class: 'slot lite' }, t('hiddenNote'))
+      : h('div', { class: 'slot', data: { key } }, status === 'error' ? t('error') : t('loading')));
 }
 function accountCard(account) {
   let shown = account.tabs;
@@ -180,6 +182,7 @@ function accountCard(account) {
       h('span', { class: 'spacer' }),
       ibtn('power', () => act('updateAccount', { accountId: account.id, enabled: false }), 'danger', t('power')),
       ibtn(account.muted ? 'muted' : 'sound', () => act('updateAccount', { accountId: account.id, muted: !account.muted }), '', t('mute')),
+      ibtn(account.hidden ? 'tvoff' : 'tv', () => act('setHidden', { accountId: account.id, hidden: !account.hidden }), '', t(account.hidden ? 'show' : 'hide')),
       btn(t('addTab'), () => channelModal(account), 'add-tab'),
       route === 'dashboard' && ibtn(big === account.id ? 'shrink' : 'expand', enlarge)),
     tabs);
@@ -453,11 +456,13 @@ function toolbar(active) {
   quality.value = cfg().quality;
   const live = cfg().watch.filter(w => w.live).map(w => h('span', { class: 'livepill' }, w.channel));
   const silent = active.length && active.every(a => a.muted);
+  const blind = active.length && active.every(a => a.hidden);
   return [
     ...live,
     ...(state.update.state === 'downloaded' ? [btn([icon('update'), `${t('updateNow')} ${state.update.version}`], () => act('installUpdate'), 'primary')] : []),
     ...cfg().accounts.filter(a => !a.enabled).map(a => btn(`⏻ ${a.label}`, () => act('updateAccount', { accountId: a.id, enabled: true }), 'off', t('power'))),
     quality,
+    btn([icon(blind ? 'tvoff' : 'tv'), t(blind ? 'showAll' : 'hideAll')], () => act('setHidden', { hidden: !blind }), blind ? 'primary' : ''),
     btn([icon(silent ? 'muted' : 'sound'), silent ? t('unmuteAll') : t('muteAll')], () => act('muteAll', { muted: !silent })),
     btn([icon('plus'), t('forAll').replace('+ ', '')], () => channelModal(null), 'primary')];
 }
@@ -467,7 +472,7 @@ window.kam.onStatus(({ key, status }) => {
   if (!state) return;
   state.statuses[key] = status;
   for (const dot of document.querySelectorAll('[data-dot]')) if (dot.dataset.dot === key) { dot.className = `dot ${status}`; dot.title = t(status) || ''; }
-  for (const slot of document.querySelectorAll('.slot')) if (slot.dataset.key === key) slot.textContent = status === 'error' ? t('error') : t('loading');
+  for (const slot of document.querySelectorAll('.slot:not(.lite)')) if (slot.dataset.key === key) slot.textContent = status === 'error' ? t('error') : t('loading');
 });
 new ResizeObserver(() => { if (state) layout(); }).observe($('page'));
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && modalOpen) closeModal(); });

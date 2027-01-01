@@ -1,4 +1,7 @@
 # 0.7.3
+- Hide the picture (all accounts or one): the stream keeps running at 160p.
+- Sending is confirmed by Kick's answer; failed text no longer blocks later sends.
+- Settings are flushed to disk, kept in dated backups and restored after a power cut.
 - Watched channels are fully managed: kept open while live, closed while offline, even if opened by hand.
 
 # 0.7.2
