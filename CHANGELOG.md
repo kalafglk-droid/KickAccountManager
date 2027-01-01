@@ -1,3 +1,7 @@
+# 0.7.1
+- Alert when an account is signed out.
+- Less clutter: no repeated tab list; accounts, log and about are under Settings.
+
 # 0.7.0
 - Fixed: enlarging an account made the other pages re-lay out and stutter.
 - New design.

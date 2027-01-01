@@ -132,6 +132,7 @@ function normalizeSettings(input = {}) {
     profileDirectory: String(a.profileDirectory || ''),
     enabled: a.enabled !== false,
     muted: Boolean(a.muted),
+    loggedOut: Boolean(a.loggedOut),
     tabs: (Array.isArray(a.tabs) && a.tabs.length ? a.tabs : [{ id: 'kick-home', label: 'Kick', url: HOME_URL }]).map((t, j) => {
       const url = String(t.url || HOME_URL);
       const schedule = normalizeSchedule(t.schedule);
@@ -346,6 +347,7 @@ async function watchStreams() {
     try { ({ account, tab } = findTab(accountId, tabId)); } catch { continue; }
     if (!channelOf(wc.getURL())) continue;
     if (statuses.get(key) === 'error') { repair(key, account, tab); continue; }
+    await checkLogin(key, wc, account);
     await readPoints(wc, account);
     let video;
     try {
@@ -375,6 +377,32 @@ async function watchStreams() {
       if (!video.paused) repair(key, account, tab);
     }
   }
+}
+
+/* ---------- sign-in watch ---------- */
+// A signed-out Kick page shows "Log In" / "Sign Up" buttons in its header.
+const LOGIN_PROBE = `(() => {
+  const shown = [...document.querySelectorAll('button, a')].filter(el => el.getBoundingClientRect().width > 0);
+  if (shown.length < 3) return null;
+  return shown.some(el => el.getBoundingClientRect().top < 90 && /^(log ?in|sign ?up|تسجيل الدخول)$/i.test(el.textContent.trim()));
+})()`;
+const signedOutSeen = new Map(); // key -> consecutive signed-out answers
+async function checkLogin(key, wc, account) {
+  let out;
+  try { out = await wc.executeJavaScript(LOGIN_PROBE, true); } catch { return; }
+  if (out === null) return;
+  const count = out ? (signedOutSeen.get(key) || 0) + 1 : 0;
+  signedOutSeen.set(key, count);
+  // Two answers in a row: a half-loaded page must not raise an alarm. Tabs share one session,
+  // so the account is judged on all of them, not on whichever was checked last.
+  const answers = account.tabs.map(t => signedOutSeen.get(viewKey(account.id, t.id)) || 0);
+  out = answers.some(n => n >= 2);
+  if ((!out && answers.some(n => n > 0)) || account.loggedOut === out) return;
+  account.loggedOut = out;
+  persist();
+  if (!out) return log('info', `${account.label} رجع مسجل الدخول.`);
+  log('error', `${account.label} مو مسجل الدخول.`);
+  if (Notification.isSupported()) new Notification({ title: 'Kick Account Manager', body: `${account.label} طلع من تسجيل الدخول` }).show();
 }
 
 /* ---------- channel points (only what the page itself shows) ---------- */
