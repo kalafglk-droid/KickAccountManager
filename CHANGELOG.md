@@ -1,3 +1,7 @@
+# 0.8.3
+- An account whose points stop counting is moved to the built-in VPN automatically, once; a notification follows if that does not help.
+- A VPN that worked, or was switched on by hand, stays on until switched off.
+
 # 0.8.2
 - Hide chat button: the stream fills the page; scheduled messages still send.
 - A stream that falls more than 30 seconds behind is brought back to live.

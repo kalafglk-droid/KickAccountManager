@@ -137,6 +137,8 @@ function normalizeSettings(input = {}) {
     hidden: Boolean(a.hidden),
     loggedOut: Boolean(a.loggedOut),
     vpnUntil: Number(a.vpnUntil) || 0,
+    vpnKeep: Boolean(a.vpnKeep),       // stays on until the user switches it off
+    vpnRefused: Boolean(a.vpnRefused), // switched off by hand: points do not turn it back on
     tabs: (Array.isArray(a.tabs) && a.tabs.length ? a.tabs : [{ id: 'kick-home', label: 'Kick', url: HOME_URL }]).map((t, j) => {
       const url = String(t.url || HOME_URL);
       const schedule = normalizeSchedule(t.schedule);
@@ -534,8 +536,22 @@ function judge(account, channel) {
   if (state === c.state && minutes === c.minutes) return;
   if (state === 'no' && c.state !== 'no') log('error', `${account.label} / ${channel}: البث يشتغل من ${minutes} دقيقة والنقاط ما زادت.`);
   if (state === 'yes' && c.state === 'no') log('info', `${account.label} / ${channel}: النقاط رجعت تزيد.`);
+  const was = c.state;
   Object.assign(c, { state, minutes });
+  if (state === 'no' && was !== 'no') notCounting(account, channel).catch(e => fail(e.message));
+  // Points rise through the tunnel: this account needs it, so it stays.
+  if (state === 'yes' && proxied.has(account.id) && !account.vpnKeep) { account.vpnKeep = true; persist(); }
   pushState();
+}
+// Not counting: try the tunnel once (some networks cut the connection that counts watching), then say so.
+async function notCounting(account, channel) {
+  if (!proxied.has(account.id) && settings.autoVpn && !account.vpnRefused) {
+    log('info', `${account.label}: ما يحسب، أجرب الـ VPN.`);
+    await useVpn(account.id);
+    if (proxied.has(account.id)) return;
+  }
+  const text = `${account.label} / ${channel}: النقاط ما تزيد${proxied.has(account.id) ? ' حتى مع الـ VPN' : ''}`;
+  if (Notification.isSupported()) new Notification({ title: 'Kick Account Manager', body: text }).show();
 }
 // One reading for one account on one channel, from whichever source produced it.
 function takePoints(account, channel, reading) {
@@ -610,6 +626,8 @@ async function useVpn(accountId, { reload = true } = {}) {
     await route(accountId, await getTunnel().ensure());
     proxied.add(accountId);
     account.vpnUntil = Date.now() + 12 * 3600000; // direct is tried again after this
+    // Points get a fresh 15 minutes on the new route.
+    for (const [key, c] of credit) if (key.startsWith(`${accountId}|`)) Object.assign(c, { idle: 0, rose: false, state: '' });
     log('info', `${account.label}: شغلت الـ VPN المدمج لهذا الحساب.`);
     if (reload) reloadAccount(accountId);
   } catch (error) {
@@ -622,7 +640,7 @@ async function useVpn(accountId, { reload = true } = {}) {
 }
 async function dropVpn(accountId) {
   const account = findAccount(accountId);
-  if (account) account.vpnUntil = 0;
+  if (account) Object.assign(account, { vpnUntil: 0, vpnKeep: false });
   failures.delete(accountId);
   if (!proxied.delete(accountId)) return;
   await route(accountId, 0);
@@ -652,7 +670,7 @@ function connectionFailed(accountId) {
 }
 async function restoreVpn() {
   if (!settings.autoVpn) return;
-  for (const a of settings.accounts) if (a.enabled && a.vpnUntil > Date.now()) await useVpn(a.id, { reload: false });
+  for (const a of settings.accounts) if (a.enabled && (a.vpnKeep || a.vpnUntil > Date.now())) await useVpn(a.id, { reload: false });
 }
 
 /* ---------- page traffic ---------- */
@@ -1170,7 +1188,14 @@ const actions = {
     if ('autoVpn' in patch && !settings.autoVpn) for (const a of settings.accounts) dropVpn(a.id).catch(e => fail(e.message));
   },
   emergencyStop,
-  async setVpn({ accountId, on }) { await (on ? useVpn(accountId) : dropVpn(accountId)); },
+  async setVpn({ accountId, on }) {
+    const account = findAccount(accountId);
+    if (!account) return;
+    account.vpnRefused = !on;
+    if (!on) return dropVpn(accountId);
+    await useVpn(accountId);
+    account.vpnKeep = proxied.has(accountId);
+  },
   clearLogs() { settings.logs = []; },
   async checkUpdate() {
     if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) throw new Error('setup-only');
