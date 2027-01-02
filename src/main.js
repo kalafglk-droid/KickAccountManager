@@ -164,6 +164,7 @@ function normalizeSettings(input = {}) {
     onlyLive: input.onlyLive !== false,
     blockAds: input.blockAds === true,
     autoVpn: input.autoVpn !== false,
+    hideChat: Boolean(input.hideChat),
     pointsVersion: Number(input.pointsVersion) || 0,
     watch: (Array.isArray(input.watch) ? input.watch : []).map(w => ({
       channel: String(w.channel), autoOpen: w.autoOpen !== false, live: typeof w.live === 'boolean' ? w.live : null
@@ -300,11 +301,19 @@ function createView(account, tab) {
   };
   const restartTimer = () => { since.set(key, Date.now()); pushState(); };
   wc.on('did-navigate', (_e, url, code) => { countVisit(key, account.id, url, code); remember(url); restartTimer(); fitPage(views.get(key)); });
-  wc.on('dom-ready', () => { fitPage(views.get(key)); askFailures.delete(key); });
+  wc.on('dom-ready', () => {
+    fitPage(views.get(key));
+    askFailures.delete(key);
+    theaters.delete(wc); // a new document has no inserted style
+    theater(wc);
+    const h = health.get(key);
+    if (h) Object.assign(h, { at: 0, lag: 0, late: 0 });
+  });
   wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
     if (!isMainFrame) return;
     const before = channelOf(findAccount(account.id)?.tabs.find(t => t.id === tab.id)?.url);
     remember(url);
+    theater(wc);
     if (channelOf(url) !== before) restartTimer();
   });
   wc.on('did-start-loading', () => setStatus(key, 'loading'));
@@ -368,6 +377,45 @@ function applyLayout(panes) {
   }
 }
 
+/* ---------- hidden chat ---------- */
+// The video is laid over the whole page. The chat stays in the page underneath, so scheduled
+// messages and the points figure keep working.
+const THEATER = 'video{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;object-fit:contain!important;background:#000!important;z-index:2147483647!important}html,body{overflow:hidden!important}';
+const theaters = new WeakMap(); // webContents -> inserted style key (or the insert still running)
+async function theater(wc) {
+  if (wc.isDestroyed()) return;
+  const wanted = settings.hideChat && Boolean(channelOf(wc.getURL()));
+  const old = theaters.get(wc);
+  if (wanted === Boolean(old)) return;
+  if (wanted) return theaters.set(wc, wc.insertCSS(THEATER).catch(() => null));
+  theaters.delete(wc);
+  const key = await old;
+  if (key && !wc.isDestroyed()) await wc.removeInsertedCSS(key).catch(() => {});
+}
+
+/* ---------- catching up with the live edge ---------- */
+// lag: seconds the video has fallen behind the clock since the page loaded.
+async function catchUp(wc, h, account, tab) {
+  h.late = h.lag > 30 ? (h.late || 0) + 1 : 0;
+  // Two samples in a row: one odd reading must not reload a healthy page.
+  if (!settings.autoRepair || h.late < 2) return;
+  h.catchups = (h.catchups || []).filter(t => Date.now() - t < 3600000);
+  if (h.catchups.length >= 4) return;
+  h.catchups.push(Date.now());
+  h.lag = 0;
+  h.late = 0;
+  h.at = 0;
+  log('info', `${account.label} / ${tab.label}: البث تأخر عن المباشر، أرجعته.`);
+  // Jump forward if the later part is already downloaded, otherwise load the page again.
+  let jumped = false;
+  try {
+    jumped = await wc.executeJavaScript(`(() => { const v = document.querySelector('video');
+      const end = v?.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0;
+      if (end - (v?.currentTime || 0) < 20) return false; v.currentTime = end - 3; return true; })()`, true);
+  } catch {}
+  if (!jumped) wc.reload();
+}
+
 /* ---------- stream watchdog ---------- */
 function repair(key, account, tab) {
   if (!settings.autoRepair) return;
@@ -406,12 +454,18 @@ async function watchStreams() {
     } catch { continue; }
     const h = health.get(key) || { stalls: 0, reloads: [] };
     health.set(key, h);
-    if (!video || video.ended) { h.stalls = 0; setStatus(key, 'ready'); continue; }
+    if (!video || video.ended) { h.stalls = 0; h.at = 0; h.lag = 0; setStatus(key, 'ready'); continue; }
     // Frames are only compared on screen: Chromium may skip decoding video in hidden views.
     const onScreen = view.getVisible() && win.isVisible() && !win.isMinimized();
     const moving = video.time !== h.time && !(onScreen && video.frames && video.frames === h.frames);
     // Watch time counts only while the video really advances.
     const now = Date.now();
+    if (h.at) {
+      const advanced = video.time - h.time;
+      // A video clock that went backwards is a new source, not a delay.
+      // A long gap between samples (sleep, loading) says nothing about the stream.
+      h.lag = advanced < 0 || now - h.at > 45000 ? 0 : Math.max(0, (h.lag || 0) + (now - h.at) / 1000 - advanced);
+    }
     if (moving && h.at) {
       const day = today(`${account.id}|${channelOf(wc.getURL())}`);
       const seconds = Math.min(30, Math.round((now - h.at) / 1000));
@@ -425,7 +479,7 @@ async function watchStreams() {
     h.at = now;
     h.time = video.time;
     h.frames = video.frames;
-    if (moving) { h.stalls = 0; h.notified = false; setStatus(key, 'live'); continue; }
+    if (moving) { h.stalls = 0; h.notified = false; setStatus(key, 'live'); await catchUp(wc, h, account, tab); continue; }
     h.stalls += 1;
     if (h.stalls >= 3) {
       setStatus(key, 'stalled');
@@ -1101,7 +1155,7 @@ const actions = {
   },
   setSettings(patch) {
     if ('schedulesEnabled' in patch) setSchedules(Boolean(patch.schedulesEnabled));
-    const allowed = ['language', 'theme', 'minimizeToTray', 'startWithWindows', 'autoRepair', 'onlyLive', 'blockAds', 'autoVpn'];
+    const allowed = ['language', 'theme', 'minimizeToTray', 'startWithWindows', 'autoRepair', 'onlyLive', 'blockAds', 'autoVpn', 'hideChat'];
     const next = { ...settings };
     for (const k of allowed) if (k in patch) next[k] = patch[k];
     const relight = 'blockAds' in patch && Boolean(patch.blockAds) !== settings.blockAds;
@@ -1112,6 +1166,7 @@ const actions = {
     }
     applyLoginItem();
     buildTray();
+    if ('hideChat' in patch) for (const { view } of views.values()) theater(view.webContents);
     if ('autoVpn' in patch && !settings.autoVpn) for (const a of settings.accounts) dropVpn(a.id).catch(e => fail(e.message));
   },
   emergencyStop,

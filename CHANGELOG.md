@@ -1,3 +1,7 @@
+# 0.8.2
+- Hide chat button: the stream fills the page; scheduled messages still send.
+- A stream that falls more than 30 seconds behind is brought back to live.
+
 # 0.8.1
 - "Update now" button as soon as a version is found; checking again no longer resets a running download.
 - Updates page with what each version brought.
