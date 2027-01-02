@@ -1,0 +1,15 @@
+name: Check tunnel build
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/actions/tunnel/**', '.github/workflows/tunnel-check.yml']
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/tunnel
+      - shell: bash
+        run: bin/usque.exe socks --help

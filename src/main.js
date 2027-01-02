@@ -8,6 +8,7 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const points = require('./points');
+const { createTunnel } = require('./tunnel');
 const { autoUpdater } = require('electron-updater');
 
 const APP_VERSION = app.getVersion();
@@ -135,6 +136,7 @@ function normalizeSettings(input = {}) {
     muted: Boolean(a.muted),
     hidden: Boolean(a.hidden),
     loggedOut: Boolean(a.loggedOut),
+    vpnUntil: Number(a.vpnUntil) || 0,
     tabs: (Array.isArray(a.tabs) && a.tabs.length ? a.tabs : [{ id: 'kick-home', label: 'Kick', url: HOME_URL }]).map((t, j) => {
       const url = String(t.url || HOME_URL);
       const schedule = normalizeSchedule(t.schedule);
@@ -161,6 +163,7 @@ function normalizeSettings(input = {}) {
     parked: { ...input.parked }, // schedules of tabs that were closed when a stream ended
     onlyLive: input.onlyLive !== false,
     blockAds: input.blockAds === true,
+    autoVpn: input.autoVpn !== false,
     pointsVersion: Number(input.pointsVersion) || 0,
     watch: (Array.isArray(input.watch) ? input.watch : []).map(w => ({
       channel: String(w.channel), autoOpen: w.autoOpen !== false, live: typeof w.live === 'boolean' ? w.live : null
@@ -233,7 +236,7 @@ function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 const snapshot = () => ({
-  settings, version: APP_VERSION, update,
+  settings, version: APP_VERSION, update, vpn: [...proxied],
   credit: Object.fromEntries([...credit].map(([k, c]) => [k, { state: c.state, minutes: c.minutes }])),
   statuses: Object.fromEntries(statuses), since: Object.fromEntries(since), packaged: app.isPackaged
 });
@@ -329,7 +332,9 @@ function closeView(key) {
   try { win.contentView.removeChildView(record.view); } catch {}
   try { record.view.webContents.close(); } catch {}
 }
+let routesReady = false;
 function syncViews() {
+  if (!routesReady) return; // pages must not load before their route is set
   const wanted = new Set();
   for (const account of settings.accounts.filter(a => a.enabled)) {
     for (const tab of account.tabs) {
@@ -518,6 +523,84 @@ async function readPoints(key, wc, account) {
   takePoints(account, channel, full != null ? { exact: full } : { text: seen.text });
 }
 
+/* ---------- built-in tunnel ---------- */
+// Only an account whose pages fail to connect goes through the tunnel; the others stay direct.
+const proxied = new Set(); // account ids
+const failures = new Map(); // account id -> times of recent connection failures
+const DROPPED = /^net::ERR_(CONNECTION_(CLOSED|RESET|TIMED_OUT|REFUSED)|EMPTY_RESPONSE|TIMED_OUT|SSL_PROTOCOL_ERROR)$/;
+let tunnel = null;
+let restarts = [];
+function getTunnel() {
+  // KAM_TUNNEL: a stand-in script for tests.
+  const fake = !app.isPackaged && process.env.KAM_TUNNEL;
+  return tunnel ||= createTunnel({
+    command: fake ? process.execPath : path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..'), app.isPackaged ? 'tunnel' : 'bin', 'usque.exe'),
+    args: fake ? [fake] : [],
+    env: fake ? { ...process.env, ELECTRON_RUN_AS_NODE: '1' } : process.env,
+    config: path.join(app.getPath('userData'), 'vpn.json'), // holds the account key; never logged
+    onExit: tunnelLost
+  });
+}
+async function route(accountId, port) {
+  const ses = session.fromPartition(partitionFor(accountId));
+  await ses.setProxy(port ? { proxyRules: `socks5://127.0.0.1:${port}` } : { mode: 'system' });
+  await ses.closeAllConnections();
+}
+const reloadAccount = accountId => { for (const r of views.values()) if (r.accountId === accountId) r.view.webContents.reload(); };
+const connecting = new Set();
+async function useVpn(accountId, { reload = true } = {}) {
+  const account = findAccount(accountId);
+  if (!account || proxied.has(accountId) || connecting.has(accountId)) return;
+  connecting.add(accountId);
+  try {
+    await route(accountId, await getTunnel().ensure());
+    proxied.add(accountId);
+    account.vpnUntil = Date.now() + 12 * 3600000; // direct is tried again after this
+    log('info', `${account.label}: شغلت الـ VPN المدمج لهذا الحساب.`);
+    if (reload) reloadAccount(accountId);
+  } catch (error) {
+    const why = { missing: 'ملف الـ VPN غير موجود', register: 'تعذر التسجيل في Cloudflare', unreachable: 'ما قدر يتصل' }[error.message] || error.message;
+    report(accountId, `تعذر تشغيل الـ VPN: ${why}`);
+  } finally {
+    connecting.delete(accountId);
+    pushState();
+  }
+}
+async function dropVpn(accountId) {
+  const account = findAccount(accountId);
+  if (account) account.vpnUntil = 0;
+  failures.delete(accountId);
+  if (!proxied.delete(accountId)) return;
+  await route(accountId, 0);
+  log('info', `${account?.label}: طفيت الـ VPN لهذا الحساب.`);
+  if (!proxied.size) tunnel?.stop();
+  reloadAccount(accountId);
+  pushState();
+}
+// The tunnel program ended by itself: start it again, at most three times an hour.
+async function tunnelLost() {
+  if (quitting) return;
+  restarts = [...restarts.filter(t => Date.now() - t < 3600000), Date.now()];
+  const ids = [...proxied];
+  proxied.clear();
+  for (const id of ids) {
+    await route(id, 0);
+    if (restarts.length <= 3) await useVpn(id);
+    else reloadAccount(id);
+  }
+  pushState();
+}
+function connectionFailed(accountId) {
+  if (!settings.autoVpn || proxied.has(accountId)) return;
+  const recent = [...(failures.get(accountId) || []).filter(t => Date.now() - t < 60000), Date.now()];
+  failures.set(accountId, recent);
+  if (recent.length >= 2) useVpn(accountId);
+}
+async function restoreVpn() {
+  if (!settings.autoVpn) return;
+  for (const a of settings.accounts) if (a.enabled && a.vpnUntil > Date.now()) await useVpn(a.id, { reload: false });
+}
+
 /* ---------- page traffic ---------- */
 // Third-party ad and tracking hosts, blocked only when the user turns the option on.
 const TRACKERS = /(^|\.)(google-analytics\.com|googletagmanager\.com|doubleclick\.net|googlesyndication\.com|googleadservices\.com|connect\.facebook\.net|hotjar\.com|clarity\.ms|analytics\.tiktok\.com|ads-twitter\.com|browser-intake-datadoghq\.com|ingest\.sentry\.io|ingest\.us\.sentry\.io)$/;
@@ -559,6 +642,7 @@ function watchTraffic(accountId) {
   webRequest.onErrorOccurred(d => {
     pending.delete(d.id);
     if (d.error !== 'net::ERR_ABORTED' && d.error !== 'net::ERR_BLOCKED_BY_CLIENT' && (ofKick(d.url) || d.resourceType === 'mainFrame')) report(accountId, `${d.error} ${address(d.url)}`);
+    if (ofKick(d.url) && DROPPED.test(d.error)) connectionFailed(accountId);
   });
   setBlocking(accountId);
 }
@@ -572,6 +656,7 @@ function checkStuck() {
     if (!loadingSince.has(key)) loadingSince.set(key, Date.now());
     if (Date.now() - loadingSince.get(key) < 45000) continue;
     const waiting = [...(prepared.get(accountId)?.pending.values() || [])].filter(p => Date.now() - p.at > 20000).slice(0, 3).map(p => p.url);
+    if (waiting.some(a => /(^|\.)kick\.com\//.test(a)) && settings.autoVpn) useVpn(accountId);
     report(accountId, `الصفحة عالقة بالتحميل${waiting.length ? `، تنتظر: ${waiting.join(' , ')}` : ''}`);
   }
 }
@@ -1010,7 +1095,7 @@ const actions = {
   },
   setSettings(patch) {
     if ('schedulesEnabled' in patch) setSchedules(Boolean(patch.schedulesEnabled));
-    const allowed = ['language', 'theme', 'minimizeToTray', 'startWithWindows', 'autoRepair', 'onlyLive', 'blockAds'];
+    const allowed = ['language', 'theme', 'minimizeToTray', 'startWithWindows', 'autoRepair', 'onlyLive', 'blockAds', 'autoVpn'];
     const next = { ...settings };
     for (const k of allowed) if (k in patch) next[k] = patch[k];
     const relight = 'blockAds' in patch && Boolean(patch.blockAds) !== settings.blockAds;
@@ -1021,8 +1106,10 @@ const actions = {
     }
     applyLoginItem();
     buildTray();
+    if ('autoVpn' in patch && !settings.autoVpn) for (const a of settings.accounts) dropVpn(a.id).catch(e => fail(e.message));
   },
   emergencyStop,
+  async setVpn({ accountId, on }) { await (on ? useVpn(accountId) : dropVpn(accountId)); },
   clearLogs() { settings.logs = []; },
   async checkUpdate() {
     if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) throw new Error('setup-only');
@@ -1062,7 +1149,7 @@ function createWindow() {
   });
   win.maximize();
   win.loadFile(path.join(__dirname, 'index.html'));
-  win.webContents.once('did-finish-load', syncViews);
+  win.webContents.once('did-finish-load', () => restoreVpn().catch(e => fail(e.message)).finally(() => { routesReady = true; syncViews(); pushState(); }));
   win.on('close', event => {
     if (!quitting && settings.minimizeToTray) { event.preventDefault(); win.hide(); }
     else quitting = true;
@@ -1097,4 +1184,4 @@ if (!app.requestSingleInstanceLock()) {
     setTimeout(() => checkLive().catch(e => console.error(e.message)), 20000);
   });
 }
-app.on('before-quit', () => { quitting = true; writeNow(); });
+app.on('before-quit', () => { quitting = true; writeNow(); tunnel?.stop(); });

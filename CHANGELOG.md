@@ -1,3 +1,7 @@
+# 0.8.0
+- Built-in VPN: an account whose Kick connections keep failing is routed through Cloudflare WARP, using the bundled usque program (MIT). Nothing to install; other accounts and programs are not affected.
+- A VPN button on each account turns it on or off by hand.
+
 # 0.7.7
 - Points page says whether each account is being credited: counting, not counting (15 watched minutes with no rise), checking, or balance unread.
 - The exact balance is asked for again every five minutes after failures.

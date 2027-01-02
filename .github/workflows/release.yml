@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Build the bundled tunnel program
+        uses: ./.github/actions/tunnel
       - name: Install dependencies
         run: npm install
       - name: Verify project

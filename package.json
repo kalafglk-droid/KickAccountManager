@@ -1,11 +1,11 @@
 {
   "name": "kick-account-manager",
-  "version": "0.7.7",
+  "version": "0.8.0",
   "description": "Embedded multi-account Kick dashboard with GitHub differential updates",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "check": "node --check src/view-preload.js && node --check src/main.js && node --check src/preload.js && node --check src/renderer.js",
+    "check": "node --check src/view-preload.js && node --check src/main.js && node --check src/preload.js && node --check src/renderer.js && node --check src/tunnel.js",
     "verify": "npm run check",
     "dist": "electron-builder --win nsis portable --publish never"
   },
@@ -19,6 +19,9 @@
     "directories": {
       "output": "dist"
     },
+    "extraResources": [
+      { "from": "bin", "to": "tunnel" }
+    ],
     "files": [
       "src/**/*",
       "package.json"

@@ -1,0 +1,18 @@
+name: Build usque
+description: Builds the bundled WARP tunnel program from a pinned commit into bin/
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v5
+      with:
+        go-version: '1.27.x'
+        cache: false
+    - shell: bash
+      run: |
+        set -e
+        git clone --depth 1 --branch v5.0.0 https://github.com/Diniboy1123/usque "$RUNNER_TEMP/usque"
+        test "$(git -C "$RUNNER_TEMP/usque" rev-parse HEAD)" = 671805cc9fd54748ace416710c886d556fb33bd0
+        mkdir -p bin
+        cp "$RUNNER_TEMP/usque/LICENSE.md" bin/usque-LICENSE.txt
+        cd "$RUNNER_TEMP/usque"
+        CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/bin/usque.exe" .

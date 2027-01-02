@@ -2,6 +2,7 @@
 
 const TEXT = {
   ar: {
+    autoVpn: 'VPN مدمج يشتغل تلقائي للحساب المتعطل (شبكة Cloudflare WARP، وتشغيله يعني موافقتك على شروطها)', vpnOn: 'VPN شغال، اضغط للإيقاف', vpnOff: 'تشغيل VPN لهذا الحساب',
     counting: 'يحسب؟', yes: '✓ يحسب', no: '✗ ما يحسب', checking: 'يتأكد…', unread: 'ما قرأ الرصيد', minute: 'د',
     creditNote: '«ما يحسب» يعني البث اشتغل 15 دقيقة أو أكثر والرصيد ما زاد.',
     cache: 'مسح الكاش', cleared: 'تم مسح الكاش', blockAds: 'تخفيف الصفحات (تجريبي: يمنع الإعلانات والتتبع)', compare: 'معدل النقاط بالساعة', visibleRate: 'والصورة ظاهرة', hiddenRate: 'والصورة مخفية', perHour: 'بالساعة', error404: 'خطأ 404', hide: 'إخفاء الصورة', show: 'إظهار الصورة', hideAll: 'إخفاء الصورة للكل', showAll: 'إظهار الصورة للكل', hiddenNote: 'الصورة مخفية، البث شغال', points: 'النقاط', quality: 'الجودة', auto: 'تلقائي', muteAll: 'كتم الكل', unmuteAll: 'تشغيل الصوت', forAll: '+ قناة للكل', power: 'تشغيل / إطفاء', off: 'مطفي', channelsMany: 'أسماء القنوات أو روابطها (أكثر من واحدة: سطر أو مسافة)', everyone: 'أضفها لكل الحسابات', refresh: 'تحديث', updated: 'آخر قراءة', pointsNote: 'تُقرأ كل 20 ثانية وتحتاج تسجيل الدخول. ≈ تعني رقم مقرّب.', saveAll: 'حفظ الجدولة', hint: 'علّم التبويبات التي تريد الإرسال فيها.', alerts: 'تنبيه البث', watchName: 'اسم القناة', autoOpen: 'يفتحها ويسكرها', checkNow: 'فحص الآن', liveNow: 'مباشر', offline: 'طافي', unknown: 'غير معروف', openFor: 'شغال منذ', alertsNote: 'يفحص كل دقيقة. القناة المباشرة تبقى مفتوحة عند كل الحسابات، والطافية تُسكر.', onlyLive: 'إرسال المجدول وقت البث فقط', today: 'اليوم', week: 'آخر 7 أيام', month: 'آخر 30 يوم', earned: 'جمعت', watched: 'ساعات المشاهدة', balance: 'الرصيد', hoursShort: 'س', minutesShort: 'د', daily: 'النقاط المجموعة خلال 7 أيام', statsNote: '', alertsNote2: '', signedOut: 'غير مسجل الدخول', soloHint: 'اضغط لعرضه وحده', dashboard: 'كل الحسابات', accounts: 'الحسابات', channels: 'القنوات', messages: 'الرسائل والجدولة', log: 'السجل', settings: 'الإعدادات', about: 'حول',
@@ -16,6 +17,7 @@ const TEXT = {
     errors: { 'bad-url': 'اكتب اسم قناة أو رابط kick.com فقط.', 'empty-message': 'اكتب الرسالة أولاً.', 'no-channel': 'هذا التبويب ليس على قناة. افتح قناة أولاً.', 'setup-only': 'التحديث يعمل في النسخة المثبتة بملف Setup فقط.', busy: 'يوجد إرسال جارٍ.' }
   },
   en: {
+    autoVpn: 'Built-in VPN, turned on for an account that cannot connect (Cloudflare WARP network; enabling accepts its terms)', vpnOn: 'VPN on, click to stop', vpnOff: 'Use VPN for this account',
     counting: 'Counting?', yes: '✓ Counting', no: '✗ Not counting', checking: 'Checking…', unread: 'Balance unread', minute: 'min',
     creditNote: '"Not counting" means the stream played for 15 minutes or more and the balance did not rise.',
     cache: 'Clear cache', cleared: 'Cache cleared', blockAds: 'Lighter pages (experimental: blocks ads and trackers)', compare: 'Points per hour', visibleRate: 'Picture shown', hiddenRate: 'Picture hidden', perHour: 'per hour', error404: 'Error 404', hide: 'Hide picture', show: 'Show picture', hideAll: 'Hide all pictures', showAll: 'Show all pictures', hiddenNote: 'Picture hidden, stream still running', points: 'Points', quality: 'Quality', auto: 'Auto', muteAll: 'Mute all', unmuteAll: 'Unmute all', forAll: '+ Channel for all', power: 'Turn on / off', off: 'Off', channelsMany: 'Channel names or links (several: new line or space)', everyone: 'Add to every account', refresh: 'Refresh', updated: 'Last read', pointsNote: 'Read from the channel page every 20 seconds; needs sign-in and a visible chat.', saveAll: 'Save schedules', hint: 'Tick the tabs that should send.', alerts: 'Live alerts', watchName: 'Channel name', autoOpen: 'Open and close it', checkNow: 'Check now', liveNow: 'Live', offline: 'Offline', unknown: 'Unknown', openFor: 'Running for', alertsNote: 'Checked every minute. Live channels stay open on every account; offline ones are closed.', onlyLive: 'Send scheduled messages only while live', today: 'Today', week: 'Last 7 days', month: 'Last 30 days', earned: 'Earned', watched: 'Watch time', balance: 'Balance', hoursShort: 'h', minutesShort: 'm', daily: 'Points earned over 7 days', statsNote: 'Counting starts now. The shown balance is rounded (2.4K), so totals are approximate.', signedOut: 'Signed out', soloHint: 'Click to show it alone', dashboard: 'All accounts', accounts: 'Accounts', channels: 'Channels', messages: 'Messages & schedule', log: 'Log', settings: 'Settings', about: 'About',
@@ -184,6 +186,7 @@ function accountCard(account) {
       h('strong', {}, account.label),
       account.loggedOut && h('span', { class: 'livepill' }, t('signedOut')),
       h('span', { class: 'spacer' }),
+      vpnButton(account),
       ibtn('power', () => act('updateAccount', { accountId: account.id, enabled: false }), 'danger', t('power')),
       ibtn(account.muted ? 'muted' : 'sound', () => act('updateAccount', { accountId: account.id, muted: !account.muted }), '', t('mute')),
       ibtn(account.hidden ? 'tvoff' : 'tv', () => act('setHidden', { accountId: account.id, hidden: !account.hidden }), '', t(account.hidden ? 'show' : 'hide')),
@@ -344,6 +347,10 @@ function creditBadge(c) {
   const time = c.state === 'no' || c.state === 'checking' ? ` ${c.minutes} ${t('minute')}` : '';
   return h('span', { class: `credit ${c.state}` }, `${t(c.state)}${time}`);
 }
+function vpnButton(account) {
+  const on = state.vpn?.includes(account.id);
+  return h('button', { class: `vpn${on ? ' on' : ''}`, title: t(on ? 'vpnOn' : 'vpnOff'), onclick: e => { e.stopPropagation(); act('setVpn', { accountId: account.id, on: !on }); } }, 'VPN');
+}
 function pointsPage() {
   const channels = [...new Set(cfg().accounts.flatMap(a => a.tabs.map(x => /kick\.com\/([^/?#]+)/.exec(x.url)?.[1]?.toLowerCase())).concat(Object.keys(cfg().points).map(k => k.split('|')[1])).filter(Boolean))];
   const all = totals(period);
@@ -393,7 +400,7 @@ function settingsPage() {
   return [accountsPanel(), h('div', { class: 'panel' },
     choice('language', 'language', [['ar', 'العربية'], ['en', 'English']]),
     choice('theme', 'theme', [['dark', t('dark')], ['light', t('light')]]),
-    toggle('onlyLive', 'onlyLive'), toggle('blockAds', 'blockAds'), toggle('minimizeToTray', 'tray'), toggle('startWithWindows', 'startup'), toggle('schedulesEnabled', 'schedules'), toggle('autoRepair', 'repair'),
+    toggle('onlyLive', 'onlyLive'), toggle('autoVpn', 'autoVpn'), toggle('blockAds', 'blockAds'), toggle('minimizeToTray', 'tray'), toggle('startWithWindows', 'startup'), toggle('schedulesEnabled', 'schedules'), toggle('autoRepair', 'repair'),
     h('div', { class: 'row' }, h('span', { class: 'grow' }), btn(t('emergency'), () => act('emergencyStop'), 'danger'))),
   h('div', { class: 'panel' }, h('h2', {}, `${t('updates')} · ${state.version}`),
     h('div', { class: 'row' }, h('span', { class: 'grow' }, text),
