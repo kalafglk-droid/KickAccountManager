@@ -1,3 +1,7 @@
+# 0.8.1
+- "Update now" button as soon as a version is found; checking again no longer resets a running download.
+- Updates page with what each version brought.
+
 # 0.8.0
 - Built-in VPN: an account whose Kick connections keep failing is routed through Cloudflare WARP, using the bundled usque program (MIT). Nothing to install; other accounts and programs are not affected.
 - A VPN button on each account turns it on or off by hand.

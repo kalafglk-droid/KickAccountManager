@@ -236,7 +236,7 @@ function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 const snapshot = () => ({
-  settings, version: APP_VERSION, update, vpn: [...proxied],
+  settings, version: APP_VERSION, update, installWanted, vpn: [...proxied],
   credit: Object.fromEntries([...credit].map(([k, c]) => [k, { state: c.state, minutes: c.minutes }])),
   statuses: Object.fromEntries(statuses), since: Object.fromEntries(since), packaged: app.isPackaged
 });
@@ -884,18 +884,24 @@ function detectProfiles() {
 
 /* ---------- updates ---------- */
 function setUpdate(next) { update = next; pushState(); }
+let installWanted = false; // the user pressed "update now"
 function initUpdater() {
   // Updates download by themselves; one click (or the next exit) installs them silently.
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on('update-available', i => setUpdate({ state: 'available', version: i.version }));
+  // The download starts by itself, so the state says so at once.
+  autoUpdater.on('update-available', i => setUpdate({ state: 'downloading', percent: 0, version: i.version }));
   autoUpdater.on('update-not-available', () => setUpdate({ state: 'latest' }));
   autoUpdater.on('download-progress', p => setUpdate({ state: 'downloading', percent: Math.round(p.percent), version: update.version }));
-  autoUpdater.on('update-downloaded', i => setUpdate({ state: 'downloaded', version: i.version }));
+  autoUpdater.on('update-downloaded', i => {
+    setUpdate({ state: 'downloaded', version: i.version });
+    if (installWanted) actions.installUpdate();
+  });
   autoUpdater.on('error', e => {
     // A release that is published but still building has no latest.yml yet.
     if (/latest\.yml/.test(e.message) && /404/.test(e.message)) return setUpdate({ state: 'latest' });
-    setUpdate({ state: 'error' });
+    installWanted = false;
+    setUpdate({ state: 'error', version: update.version });
     log('error', `التحديث: ${String(e.message).split('\n')[0]}`);
   });
 }
@@ -1113,10 +1119,19 @@ const actions = {
   clearLogs() { settings.logs = []; },
   async checkUpdate() {
     if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) throw new Error('setup-only');
+    // Checking again must not throw away a download that is running or finished.
+    if (['checking', 'downloading', 'downloaded'].includes(update.state)) return;
     setUpdate({ state: 'checking' });
     await autoUpdater.checkForUpdates();
   },
-  async downloadUpdate() { await autoUpdater.downloadUpdate(); },
+  // One button: install now if the file is here, otherwise as soon as it arrives.
+  async updateNow() {
+    if (update.state === 'downloaded') return actions.installUpdate();
+    installWanted = true;
+    if (update.state === 'error') await autoUpdater.checkForUpdates();
+    pushState();
+    autoUpdater.downloadUpdate().catch(() => {}); // the error event reports it
+  },
   // silent install, then reopen: no setup wizard
   installUpdate() { if (update.state === 'downloaded') { quitting = true; writeNow(); autoUpdater.quitAndInstall(true, true); } }
 };
