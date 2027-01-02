@@ -69,7 +69,7 @@ button.add-tab{padding:1px 10px;font-size:11px;border-radius:20px;background:var
 .panel h2{font-size:14px;margin:0 0 10px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
 .row:first-of-type{border-top:0}.row .grow{flex:1;min-width:140px}.row small{display:block;color:var(--muted);font-size:11px}
-.row.points,.row.head{display:grid;grid-template-columns:1fr 80px 80px 90px}.row.points .grow,.row.head .grow{min-width:0}
+.row.points,.row.head{display:grid;grid-template-columns:1fr 80px 80px 90px 120px}.credit.yes{color:var(--accent);font-weight:600}.credit.no{color:var(--red);font-weight:600}.credit.checking,.credit.unread{color:var(--amber)}.row.points .grow,.row.head .grow{min-width:0}
 .row.head{font-size:10px;color:var(--muted);padding:0 0 6px}.who{display:flex;align-items:center;gap:8px}.plus{color:var(--accent);font-weight:600}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:900px;margin:0 auto 12px}
 .stat{background:linear-gradient(135deg,var(--soft),transparent 70%),var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px}

@@ -234,6 +234,7 @@ function send(channel, payload) {
 }
 const snapshot = () => ({
   settings, version: APP_VERSION, update,
+  credit: Object.fromEntries([...credit].map(([k, c]) => [k, { state: c.state, minutes: c.minutes }])),
   statuses: Object.fromEntries(statuses), since: Object.fromEntries(since), packaged: app.isPackaged
 });
 const pushState = () => send('state', snapshot());
@@ -411,6 +412,8 @@ async function watchStreams() {
       const seconds = Math.min(30, Math.round((now - h.at) / 1000));
       const part = account.hidden ? 'hiddenSeconds' : 'shownSeconds';
       day.seconds += seconds;
+      creditOf(`${account.id}|${channelOf(wc.getURL())}`).idle += seconds;
+      judge(account, channelOf(wc.getURL()));
       day[part] = (day[part] || 0) + seconds;
       persist();
     }
@@ -462,6 +465,19 @@ function today(key) {
   }
   return (settings.stats[day][key] ||= { earned: 0, seconds: 0 });
 }
+const credit = new Map(); // "account|channel" -> { idle, rose, readAt, state }, since the app started
+const creditOf = key => credit.get(key) || credit.set(key, { idle: 0, rose: false, readAt: 0, state: '' }).get(key);
+function judge(account, channel) {
+  const key = `${account.id}|${channel}`;
+  const c = creditOf(key);
+  const state = points.verdict({ idle: c.idle, rose: c.rose, fresh: Date.now() - c.readAt < 180000 }, Number(process.env.KAM_IDLE_SECONDS) || 900);
+  const minutes = Math.floor(c.idle / 60);
+  if (state === c.state && minutes === c.minutes) return;
+  if (state === 'no' && c.state !== 'no') log('error', `${account.label} / ${channel}: البث يشتغل من ${minutes} دقيقة والنقاط ما زادت.`);
+  if (state === 'yes' && c.state === 'no') log('info', `${account.label} / ${channel}: النقاط رجعت تزيد.`);
+  Object.assign(c, { state, minutes });
+  pushState();
+}
 // One reading for one account on one channel, from whichever source produced it.
 function takePoints(account, channel, reading) {
   const key = `${account.id}|${channel}`;
@@ -476,6 +492,12 @@ function takePoints(account, channel, reading) {
   }
   settings.points[key] = entry;
   persist();
+  if (reading.exact != null) {
+    const c = creditOf(key);
+    c.readAt = Date.now();
+    if (gain > 0) Object.assign(c, { idle: 0, rose: true });
+    judge(account, channel);
+  }
   if (entry.value !== before?.value || entry.near !== before?.near) pushState();
 }
 const askFailures = new Map(); // view key -> refused requests since its last load
@@ -483,9 +505,10 @@ async function readPoints(key, wc, account) {
   const channel = channelOf(wc.getURL());
   if (!channel) return;
   let exact = null;
-  if ((askFailures.get(key) || 0) < 3) {
+  const failed = askFailures.get(key) || { count: 0, at: 0 };
+  if (failed.count < 3 || Date.now() - failed.at > 300000) {
     try { exact = await wc.executeJavaScript(points.ASK(channel), true); } catch {}
-    askFailures.set(key, exact == null ? (askFailures.get(key) || 0) + 1 : 0);
+    askFailures.set(key, exact == null ? { count: failed.count + 1, at: Date.now() } : { count: 0, at: 0 });
   }
   if (exact != null) return takePoints(account, channel, { exact });
   let seen;
@@ -561,7 +584,6 @@ function countVisit(key, accountId, url, code) {
 /* ---------- error pages ---------- */
 const NOT_FOUND = `!document.querySelector('video') && (/\\b404\\b/.test(document.title) ||
   [...document.querySelectorAll('h1, h2, h3, p, span, div')].some(el => !el.children.length && el.textContent.trim() === '404' || /^Oops, something went wrong/i.test(el.textContent.trim())))`;
-const repaired = new Map(); // account id -> times its cache was cleared in the last hour
 async function clearCache(account) {
   const ses = session.fromPartition(partitionFor(account.id));
   await ses.clearCache();
@@ -569,17 +591,12 @@ async function clearCache(account) {
   await ses.clearStorageData({ storages: ['serviceworkers', 'cachestorage', 'shadercache'] });
   for (const r of views.values()) if (r.accountId === account.id) r.view.webContents.reload();
 }
+// Reported only: clearing the cache by itself threw away files the account could not download again.
 async function check404(wc, account) {
   let missing;
   try { missing = await wc.executeJavaScript(NOT_FOUND, true); } catch { return false; }
-  if (!missing) return false;
-  const times = (repaired.get(account.id) || []).filter(t => Date.now() - t < 3600000);
-  if (times.length < 2) {
-    repaired.set(account.id, [...times, Date.now()]);
-    log('error', `${account.label}: صفحة 404، مسحت الكاش وأعدت التحميل (تسجيل الدخول باقي).`);
-    await clearCache(account);
-  }
-  return true;
+  if (missing) report(account.id, `صفحة 404 ${address(wc.getURL())}`);
+  return missing;
 }
 
 // Totals counted before 0.7.4 could include the whole balance as a gain, so they start again.

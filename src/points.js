@@ -63,4 +63,8 @@ const PROBE = `(async () => {
 const ASK = channel => `fetch('/api/v2/channels/' + ${JSON.stringify(encodeURIComponent(channel))} + '/points', { credentials: 'include', headers: { accept: 'application/json' } })
   .then(r => r.ok ? r.json() : null).then(d => Number.isFinite(d?.data?.points) ? d.data.points : null).catch(() => null)`;
 
-module.exports = { apply, agrees, toNumber, PROBE, ASK };
+// Is Kick counting this watching? Kick pays 10 points per 5 minutes, so 15 watched minutes with no rise means no.
+// idle: seconds watched since the last rise. fresh: an exact balance was read in the last few minutes.
+const verdict = ({ idle, rose, fresh }, limit = 900) => !fresh ? 'unread' : idle >= limit ? 'no' : rose ? 'yes' : 'checking';
+
+module.exports = { verdict, apply, agrees, toNumber, PROBE, ASK };

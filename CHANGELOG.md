@@ -1,3 +1,8 @@
+# 0.7.7
+- Points page says whether each account is being credited: counting, not counting (15 watched minutes with no rise), checking, or balance unread.
+- The exact balance is asked for again every five minutes after failures.
+- A 404 page is only logged; the account cache is no longer cleared automatically (the manual button stays).
+
 # 0.7.6
 - Pages are no longer monitored through the debugger, and ad blocking is off by default (suspected of blank pages).
 - The log says why a page is stuck loading, failing or reloading.
